@@ -107,7 +107,7 @@
   /* ---- ניתוח היומן ---- */
   const kindOf = id => ({ w: 'word', g: 'sound', s: 'sent', r: 'rule', q: 'quest' })[id[0]];
   function analyze(log, ix) {
-    const rec = { r: new Map(), w: new Map(), l: new Map() }, met = new Set(), probes = {}, finals = {}, tales = {}, n = { r: 0, w: 0, l: 0 };
+    const rec = { r: new Map(), w: new Map(), l: new Map() }, met = new Set(), recent = new Map(), probes = {}, finals = {}, tales = {}, n = { r: 0, w: 0, l: 0 };
     let k = 0;
     for (const e of log) {
       if (e.k === 'meet') { met.add(e.i); continue; }
@@ -115,7 +115,7 @@
       if (typeof e.ok !== 'boolean' || !rec[e.s]) continue;
       k++; n[e.s]++;
       if (e.f) { const f = (finals[e.s + e.st] ??= {}); const g = (f[e.r] ??= { ok: 0, n: 0, of: e.f }); g.n++; if (e.ok) g.ok++; continue; }
-      const m = rec[e.s]; let x = m.get(e.i);
+      const m = rec[e.s]; let x = m.get(e.i); const z = recent.get(e.i) || []; z.push(e.ok); recent.set(e.i, z.slice(-5));
       if (!x) m.set(e.i, x = { id: e.i, n: 0, ok: 0, bad: 0, days: new Set(), games: new Set(), last20: [], conf: {}, level: 0 });
       if (e.st && e.src === 'base') { const p = (probes[e.s + e.st] ??= { seen: new Set(), ok: 0, bad: 0 }); if (!p.seen.has(e.i) && p.seen.size < T.probe * probeOf(e.st)) { p.seen.add(e.i); e.ok ? p.ok++ : p.bad++; } }
       x.n++; x.last = e.d; x.lastOk = e.ok; x.at = k; x.last20.push(e.ok); if (x.last20.length > T.ruleLast) x.last20.shift();
@@ -149,7 +149,7 @@
         break;
       }
     }
-    return { rec, met, stage, count: k, n, tales, probe };
+    return { rec, met, recent, stage, count: k, n, tales, probe };
   }
   const fits = (it, s) => it.kind !== 'word' || s !== 'w' || canSpell(it);
   const canSpell = it => /^[a-z]{2,12}$/i.test(it.en) && it.en !== 'I';
@@ -173,6 +173,15 @@
 
   /* ---- מה זמין ללומד ---- */
   const focusOf = kid => Object.keys(kid.packs || {}).filter(p => kid.packs[p].focus);
+  const examOf = kid => focusOf(kid).filter(p => kid.packs[p].exam);
+  // בהכנה למבחן: כמה דחוף לחזור על הפריט. עולה עם הזמן שעבר, ומהר יותר אחרי טעויות. מה שנרכש ממשיך לחזור
+  const urge = (x, count) => !x ? 1e9 : (count - x.at + 1) * (1 + 2 * x.last20.slice(-5).filter(o => !o).length + (x.lastOk ? 0 : 3));
+  function drill(cx, packs, s, g, n) {
+    const m = cx.an.rec[s], u = i => urge(m.get(i), cx.an.count), ids = uniq(packs.flatMap(p => pool(cx, p, s, g))), old = mix(ids.filter(i => m.has(i))).sort((a, b) => u(b) - u(a)), fresh = ids.filter(i => !m.has(i));
+    const out = old.slice(0, n - Math.min(4, fresh.length)); out.push(...fresh.slice(0, n - out.length)); out.push(...old.filter(i => !out.includes(i)).slice(0, n - out.length));
+    if (g === 'gap') for (let k = 1; k < 4; k++) for (const i of ids) if (out.length < n && i[0] === 'r' && cx.ix.items.get(i).list.length > k) out.push(i); // לכלל דקדוק יש הרבה תרגילים
+    return out;
+  }
   function talesFor(cx, g) { // בלי משחק: כל מה שפתוח בקריאה או בשמיעה
     const { ix, kid, an } = cx, f = focusOf(kid).filter(p => ix.sources[p]?.tales.length);
     let list = f.flatMap(p => ix.sources[p].tales);
@@ -212,7 +221,7 @@
   function pick(cx, g, n = T.round) {
     const s = GAMES[g].s, { kid, ix } = cx, got = [];
     const take = (a, k) => { for (const i of a) { if (k <= 0 || got.length >= n) break; if (!got.includes(i)) { got.push(i); k--; } } };
-    const f = focusOf(kid).filter(p => ix.sources[p]);
+    const f = focusOf(kid).filter(p => ix.sources[p]), ex = examOf(kid).filter(p => ix.sources[p]); if (ex.length) got.push(...drill(cx, ex, s, g, n));
     if (f.length) {
       const q = f.map(p => split(cx, p, s, g)), all = k => weave(q.map(x => x[k]));
       take(all('learn'), n - 2); take(all('fresh'), n); take(all('due'), 2); take(all('did'), n);
@@ -270,7 +279,8 @@
     const sound = it.kind === 'sound', letter = sound && it.en.length === 1;
     const opt = (list, f) => mix([it, ...list]).map(f);
     if (it.kind === 'rule') {
-      const used = cx.usedEx ??= new Set(), left = it.list.filter(e => !used.has(it.id + e.en)), e = mix(left.length ? left : it.list)[0]; used.add(it.id + e.en);
+      const used = cx.usedEx ??= new Set(); if (it.list.every(e => used.has(it.id + e.en))) it.list.forEach(e => used.delete(it.id + e.en));
+      const left = it.list.filter(e => !used.has(it.id + e.en)), e = mix(left.length ? left : it.list)[0]; used.add(it.id + e.en);
       const a = /\[([^\]]+)\]/.exec(e.en)[1];
       return { ...q, type: 'choice', title: 'מה חסר במשפט?', gap: e.en, he2: e.he, say: plain(e.en), ans: a, en: plain(e.en), he: e.he, rule: it, opts: mix([a, ...e.wrong]).map(v => ({ v, en: v })) };
     }
@@ -336,11 +346,17 @@
   function hard(an, ix, s) {
     return [...an.rec[s].values()].filter(x => x.bad >= 2 && !x.done && x.last20.slice(-5).filter(Boolean).length / Math.min(5, x.last20.length) < .8 && ix.items.has(x.id)).sort((a, b) => b.bad / b.n - a.bad / a.n || b.bad - a.bad).map(x => ({ ...x, it: ix.items.get(x.id) }));
   }
+  // באילו מיומנויות מתרגלים את הפריט, ומה מצבו: done נרכש, work בתרגול, new עוד לא תורגל
+  const skillsOf = it => [...'rwl'].filter(s => Object.keys(GAMES).some(g => GAMES[g].s === s && (it.kind === 'quest' ? g === 'story' || g === 'tale' : can(it, g))));
+  function status(an, kid, it) {
+    const need = skillsOf(it).filter(s => kid.skills[s]), x = need.map(s => an.rec[s].get(it.id)), last = an.recent.get(it.id) || [];
+    return { state: need.length && x.every(z => z?.done) ? 'done' : last.length ? 'work' : 'new', ok: last.filter(Boolean).length, of: last.length };
+  }
   function packProgress(an, ix, kid, p) {
     const out = {}; for (const s of 'rwl') {
       if (!kid.skills[s]) continue; const ids = (ix.sources[p]?.items || []).filter(i => Object.keys(GAMES).some(g => GAMES[g].s === s && (can(ix.items.get(i), g) || (g === 'story' || g === 'tale') && ix.items.get(i).kind === 'quest' && ix.sources[p].tales.length)));
       if (ids.length) out[s] = { of: ids.length, done: ids.filter(i => an.rec[s].get(i)?.done).length, seen: ids.filter(i => an.rec[s].has(i)).length };
     } return out;
   }
-  return { GAMES, SKILLS, T, wordId, words, suggest, parse, index, analyze, pick, pool, open, best, ask, pairs, final, talesFor, hard, packProgress, others, mix, uniq, plain, norm, focusOf, can, near };
+  return { GAMES, SKILLS, T, wordId, words, suggest, parse, index, analyze, pick, pool, open, best, ask, pairs, final, talesFor, hard, packProgress, others, mix, uniq, plain, norm, focusOf, examOf, urge, status, can, near };
 });

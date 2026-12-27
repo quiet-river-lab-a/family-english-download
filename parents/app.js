@@ -64,7 +64,7 @@ async function enter(id, code) {
 }
 // ההורה שינה משהו ממכשיר אחר בזמן שהילד בפנים. נטען במסך הבית, לא באמצע משחק
 function renew() { stale = 0; const m = me; call('mine').then(r => { if (me !== m || G) return stale = 1; Object.assign(me, r, { ix: Learn.index(BASE, r.packs) }); home(); }).catch(() => {}); }
-function think() { me.an = Learn.analyze(me.log, me.ix); me.cx = { ix: me.ix, an: me.an, kid: me.kid, today: today(), sound: me.sound }; }
+function think() { me.an = Learn.analyze(me.log, me.ix); me.cx = { ix: me.ix, an: me.an, kid: me.kid, today: today(), sound: me.sound, usedEx: me.cx?.usedEx }; }
 
 /* ---------- בית הילד ---------- */
 function home() {
@@ -170,7 +170,7 @@ function ord(b) {
 const para = (t, mark) => { let p = null, h = ''; t.text.forEach((s, i) => { if (p !== null && s.p !== p) h += '<br><br>'; p = s.p; h += `<span data-a="line" data-v="${i}">${mark?.includes(s.n) ? `<mark>${esc(s.en)}</mark>` : esc(s.en)}</span> `; }); return h; };
 function story(t) {
   G.tale = t; G.src = t.src; note('read', t.key); const s = GAMES[G.g].s, m = me.an.rec[s];
-  const q = t.quests.map(i => me.ix.items.get(i)), rank = i => { const x = m.get(i.id); return !x ? 0 : x.done ? 2 : x.last === today() && x.lastOk ? 1 : 0; };
+  const exam = me.kid.packs[t.src]?.exam, q = t.quests.map(i => me.ix.items.get(i)), rank = i => { const x = m.get(i.id); if (exam) return -Learn.urge(x, me.an.count); return !x ? 0 : x.done ? 2 : x.last === today() && x.lastOk ? 1 : 0; };
   const l = [...q].filter(i => !i.events).sort((a, b) => rank(a) - rank(b)).slice(0, 6), o = q.find(i => i.events); if (o && rank(o) < 2) l.push(o);
   G.items = l.sort((a, b) => !!a.events - !!b.events || (a.from[0] || 0) - (b.from[0] || 0)).map(i => ({ ...Learn.ask(me.cx, i, G.g), src: t.src, tale: 1, kind: 'quest' })); read(t, G.g === 'story');
 }
@@ -213,15 +213,18 @@ async function parent(keep) {
   if (P.tab === 'set') P.B = await call('backupInfo');
   if (P.tab === 'kids' && P.cur) { const r = await call('kidLog', P.cur), ix = Learn.index(BASE, r.packs), an = Learn.analyze(r.log, ix); P.see = { ...r, ix, an }; }
   const t = (v, n) => `<button role="tab" data-a="tab" data-v="${v}" aria-selected="${P.tab === v}">${n}</button>`;
-  scrollTo(0, 0); app.innerHTML = `<main class="par" style="height:100%;overflow:auto"><header class="bar"><div class="wrap"><div class="top"><h1>אזור ההורים</h1>${api.web ? '<button class="pill" id="saved" data-a="websync" role="status"></button>' : ''}<button class="pill" data-a="out">יציאה</button></div><div class="tabs" role="tablist">${t('kids', 'הילדים')}${t('lib', 'הספרייה')}${t('set', 'הגדרות')}</div></div></header><div class="body"><div class="wrap"><div id="upnew"></div>${P.tab === 'kids' ? kidsTab() : P.tab === 'lib' ? libTab() : api.web ? webSet() : setTab()}</div></div></main>`; drawUpd(); if (api.web) webState(); if (keep) app.firstChild.scrollTop = y;
+  scrollTo(0, 0); app.innerHTML = `<main class="par" style="height:100%;overflow:auto"><header class="bar"><div class="wrap"><div class="top"><h1>אזור ההורים</h1>${api.web ? '<button class="pill" id="saved" data-a="websync" role="status"></button>' : ''}<button class="pill" data-a="out">יציאה</button></div><div class="tabs" role="tablist">${t('kids', 'הילדים')}${t('lib', 'הספרייה')}${t('set', 'הגדרות')}</div></div></header><div class="body"><div class="wrap"><div id="upnew"></div>${P.tab === 'kids' ? kidsTab() : P.tab === 'lib' ? libTab() : api.web ? webSet() : setTab()}</div></div></main>`; drawUpd(); $$('.wbox').forEach(siftBox); if (api.web) webState(); if (keep) app.firstChild.scrollTop = y;
 }
-const packRow = (k, p, label, sub = '') => { const a = k.packs[p.id]; return `<div class="row"><span>${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><label class="chk"><input type="checkbox" id="a-${k.id}-${p.id}" data-c="assign" data-k="${k.id}" data-v="${p.id}" ${a ? 'checked' : ''}>שיוך</label><label class="chk ${a ? '' : 'off'}"><input type="checkbox" id="f-${k.id}-${p.id}" data-c="focus" data-k="${k.id}" data-v="${p.id}" ${a?.focus ? 'checked' : ''} ${a ? '' : 'disabled'}>מיקוד</label></div>`; };
+const packRow = (k, p, label, sub = '') => { const a = k.packs[p.id]; return `<div class="row"><span>${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><label class="chk"><input type="checkbox" id="a-${k.id}-${p.id}" data-c="assign" data-k="${k.id}" data-v="${p.id}" ${a ? 'checked' : ''}>שיוך</label><label class="chk ${a ? '' : 'off'}"><input type="checkbox" id="f-${k.id}-${p.id}" data-c="focus" data-k="${k.id}" data-v="${p.id}" ${a?.focus ? 'checked' : ''} ${a && !a.exam ? '' : 'disabled'}>מיקוד</label></div>${a ? tools(k, p.id, p.title) : ''}`; };
+const dayHe = d => new Date(d + 'T12:00').toLocaleDateString('he-IL', { day: 'numeric', month: 'long' });
+// מתחת לכל רשימה או נושא ששייכים לילד: מה מצב כל מילה, והכנה למבחן
+const tools = (k, p, title) => { const a = k.packs[p] || {}, at = `data-k="${k.id}" data-v="${esc(p)}" data-n="${esc(title)}"`; return `<div class="tools">${p === 'my-words' ? '' : `<button class="sub" data-a="status" ${at}>מה כבר נרכש</button>`}<button class="sub ${a.exam ? 'on' : ''}" data-a="exam" ${at}>${a.exam ? a.until ? `הכנה למבחן עד ${esc(dayHe(a.until))}` : 'הכנה למבחן פועלת' : 'הכנה למבחן'}</button></div>`; };
 function kidsTab() {
   const { D, see } = P, k = D.kids.find(x => x.id === P.cur), add = '<button class="add" data-a="newkid">הוספת ילד</button>'; if (!k) return `<section class="card"><h2>מתחילים כאן</h2><p>מוסיפים ילד, ואפשר ללמוד מיד. כל ילד מתחיל מהמסלול הבסיסי, והתוכנה מתאימה את עצמה תוך כדי הלמידה.</p><div class="kids" style="margin:16px 0 0">${add}</div></section>`;
   const { an, ix, log } = see, on = [...'rwl'].filter(s => k.skills[s]), real = log.filter(e => typeof e.ok === 'boolean'), foc = Learn.focusOf(k);
   const prog = on.map(s => { const r = real.filter(e => e.s === s).slice(-100), ok = r.filter(e => e.ok).length, st = an.stage[s]; return `<div class="meter"><b>${SKILLS[s]}</b>. ${st.all ? 'כל השלבים בגרסה הזאת הושלמו' : `השלב: ${esc(st.name)}`}<div><i style="width:${Math.round(st.part * 100)}%"></i></div><small style="color:var(--mute)">${r.length ? `נכון בניסיון הראשון: ${ok} מתוך ${r.length} התשובות האחרונות` : 'עוד לא תורגלה'}</small></div>`; }).join('');
   const mastered = new Set([...'rwl'].flatMap(s => [...an.rec[s].values()].filter(x => x.done).map(x => x.id))).size, hard = Learn.uniq(on.flatMap(s => Learn.hard(an, ix, s)), x => x.id).slice(0, 10), days = new Set(real.map(e => e.d)).size;
-  const fp = foc.filter(p => ix.sources[p]).map(p => { const g = Object.entries(Learn.packProgress(an, ix, k, p)), of = g.reduce((a, [, v]) => a + v.of, 0), dn = g.reduce((a, [, v]) => a + v.done, 0); return `<div class="meter"><b>מיקוד: ${esc(ix.sources[p].title)}</b><div><i style="width:${of ? dn / of * 100 : 0}%"></i></div><small style="color:var(--mute)">${g.map(([s, v]) => `${SKILLS[s]}: נרכשו ${v.done} מתוך ${v.of}`).join('. ')}${of && dn === of ? p === 'my-words' ? '. הכול נרכש, אפשר להוסיף מילים' : '. הכול נרכש, אפשר לסיים את המיקוד' : ''}</small></div>`; }).join('');
+  const fp = foc.filter(p => ix.sources[p]).map(p => { const g = Object.entries(Learn.packProgress(an, ix, k, p)), of = g.reduce((a, [, v]) => a + v.of, 0), dn = g.reduce((a, [, v]) => a + v.done, 0); return `<div class="meter"><b>מיקוד: ${esc(ix.sources[p].title)}</b><div><i style="width:${of ? dn / of * 100 : 0}%"></i></div><small style="color:var(--mute)">${g.map(([s, v]) => `${SKILLS[s]}: נרכשו ${v.done} מתוך ${v.of}`).join('. ')}${k.packs[p].exam ? '. בהכנה למבחן, וגם מה שנרכש ממשיך לחזור' : of && dn === of ? p === 'my-words' ? '. הכול נרכש, אפשר להוסיף מילים' : '. הכול נרכש, אפשר לסיים את המיקוד' : ''}</small></div>`; }).join('');
   return `<div class="kids">${D.kids.map(x => `<button data-a="cur" data-v="${x.id}" aria-pressed="${x.id === P.cur}">${esc(x.name)}<span class="av">${faceOf(x)}</span></button>`).join('')}${add}</div>
 <div class="cols"><div><section class="card"><h2>המילים של ${esc(k.name)}</h2><p>רשימה אישית. אפשר להוסיף ולהסיר מילים בכל רגע, גם כמה יחד עם פסיק ביניהן</p>${wordsBox('kid/' + k.id)}</section>
 <section class="card"><h2>ההתקדמות של ${esc(k.name)}</h2><div class="stat"><div><b>${real.length}</b>תשובות</div><div><b>${days}</b>ימי למידה</div><div><b>${mastered}</b>פריטים שנרכשו</div></div>${prog}${fp}<h3 style="margin-top:18px">כדאי לחזור על</h3><div class="words">${hard.length ? hard.map(x => `<span title="${esc(x.it.he)}">${esc(x.it.en)}</span>`).join('') : 'אין כרגע פריטים שחוזרות בהם טעויות'}</div>
@@ -237,11 +240,33 @@ function kidsTab() {
 const boxOf = b => b.closest('[data-o]'), stateOf = o => (P.W ??= {})[o] ??= { sug: [], on: -1, miss: [] };
 const wordsBox = o => `<div class="wbox" data-o="${o}"><input class="txt wadd" dir="rtl" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="s-${o}" aria-label="הוספת מילה" placeholder="כותבים מילה, באנגלית או בעברית" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><div class="sug" id="s-${o}" role="listbox" aria-label="הצעות"></div><div class="wl">${wordList(o)}</div></div>`;
 function wordList(o) {
-  const l = [...(P.D.words[o] || [])].reverse(), W = stateOf(o), k = o.startsWith('kid/') && P.D.kids.find(x => 'kid/' + x.id === o), on = k ? [...'rwl'].filter(s => k.skills[s]) : [];
-  const mark = w => { const id = Learn.wordId(w), r = on.map(s => P.see.an.rec[s].get(id)), need = on.filter(s => s !== 'w' || Learn.can({ kind: 'word', en: w.en }, 'spell')); return need.length && need.every(s => P.see.an.rec[s].get(id)?.done) ? '<i class="ok">נרכשה</i>' : r.some(Boolean) ? '<i>בתרגול</i>' : '<i>עוד לא תורגלה</i>'; };
+  const l = [...(P.D.words[o] || [])].reverse(), W = stateOf(o), k = o.startsWith('kid/') && P.D.kids.find(x => 'kid/' + x.id === o);
+  const items = l.map(w => ({ id: Learn.wordId(w), kind: 'word', en: w.en, he: w.he })), st = k ? new Map(items.map(i => [i.id, Learn.status(P.see.an, k, i)])) : null;
   return `${W.undo ? `<div class="row undo"><span>המילה ${en(W.undo.en)} הוסרה</span><button class="sub" data-a="wundo">להחזיר</button></div>` : ''}${W.miss.length ? `<p class="missing">את המילים האלה התוכנה לא מכירה, וחסר להן פירוש:</p>${W.miss.map((m, i) => `<div class="row"><span>${en(m)}</span><input class="txt whe" data-v="${i}" aria-label="הפירוש של ${esc(m)}" placeholder="הפירוש בעברית" maxlength="60" autocomplete="off" enterkeyhint="done"><button class="sub" data-a="whe" data-v="${i}">הוספה</button><button class="sub" data-a="wskip" data-v="${i}" aria-label="ויתור על ${esc(m)}">ויתור</button></div>`).join('')}` : ''}
-${l.slice(0, W.all ? undefined : 8).map(w => `<div class="row word"><span><bdi class="en" lang="en">${esc(w.en)}</bdi><small>${esc(w.he)}</small></span>${k ? mark(w) : ''}<button class="x" data-a="wdel" data-v="${esc(Learn.wordId(w))}" aria-label="הסרת ${esc(w.en)}">${cross}</button></div>`).join('')}${l.length > 8 ? `<div class="row"><span>ברשימה יש ${l.length} מילים</span><button class="sub" data-a="wall">${W.all ? 'להציג פחות' : 'להציג את כולן'}</button></div>` : ''}
-${k && l.length ? `<div class="row"><span>מיקוד<small>המילים האלה קודמות לשאר, עד שהן נרכשות</small></span><input type="checkbox" class="sw" role="switch" aria-label="מיקוד ברשימה" data-c="focus" data-k="${k.id}" data-v="my-words" ${k.packs['my-words']?.focus ? 'checked' : ''}></div>` : ''}`;
+${l.length > FEW ? `<div class="row sum"><span>${nWords(o)}${st ? `<small>${sumUp([...st.values()])}</small>` : ''}</span><button class="sub" data-a="wall" aria-expanded="${!!W.all}">${W.all ? 'לסגור' : 'להציג'}</button></div>` : ''}${l.length && (W.all || l.length <= FEW) ? wordGrid(items, st, W, i => `<button class="x" data-a="wdel" data-v="${esc(i.id)}" aria-label="הסרת ${esc(i.en)}">${cross}</button>`, l.length > FEW) : ''}
+${k && l.length ? `<div class="row"><span>מיקוד<small>${k.packs['my-words']?.exam ? 'פועל כל זמן ההכנה למבחן' : 'המילים האלה קודמות לשאר, עד שהן נרכשות'}</small></span><input type="checkbox" class="sw" role="switch" aria-label="מיקוד ברשימה" data-c="focus" data-k="${k.id}" data-v="my-words" ${k.packs['my-words']?.focus ? 'checked' : ''} ${k.packs['my-words']?.exam ? 'disabled' : ''}></div>${tools(k, 'my-words', 'הרשימה האישית')}` : ''}`;
+}
+// תצוגה צפופה של מילים ונושאים, עם חיפוש וסינון. st: המצב של כל פריט אצל ילד אחד, או null ברשימה שאין לה ילד מסוים
+const FEW = 6, STATES = { done: 'נרכש', work: 'בתרגול', new: 'עוד לא תורגל' }, KINDS = { word: 'מילים', rule: 'כללי דקדוק', quest: 'שאלות על הטקסט', sent: 'משפטים' };
+const sumUp = v => Object.entries(STATES).map(([s, n]) => [n, v.filter(x => x.state === s).length]).filter(x => x[1]).map(([n, c]) => `${n}: ${c}`).join(', ');
+function wordGrid(items, st, W, tail, tall) {
+  const cell = i => { const x = st?.get(i.id); return `<li class="word ${i.kind === 'word' ? '' : 'long'}" data-s="${x?.state || ''}" data-t="${esc(Learn.norm(i.en) + ' ' + i.he)}"><div><bdi class="en" lang="en">${esc(i.en)}</bdi> <span>${esc(i.he)}</span>${x ? `<small class="${x.state}">${STATES[x.state]}${x.of ? `, ${x.ok} מתוך ${x.of}` : ''}</small>` : ''}</div>${tail?.(i) || ''}</li>`; };
+  const groups = Object.keys(KINDS).map(g => [g, items.filter(i => i.kind === g)]).filter(g => g[1].length), chip = (v, n) => `<button class="chip" data-a="wstate" data-v="${v}" aria-pressed="${(W.state || '') === v}">${n}</button>`;
+  return `<div class="grid">${tall ? `<div class="find"><input class="txt wfind" type="search" aria-label="חיפוש ברשימה" placeholder="חיפוש ברשימה" autocomplete="off" value="${esc(W.find || '')}">${st ? `<div class="chipset">${chip('', 'הכול')}${Object.entries(STATES).map(([s, n]) => chip(s, n)).join('')}</div><p class="hint2">ליד המצב כתוב כמה תשובות היו נכונות מתוך האחרונות</p>` : ''}</div>` : ''}<div class="${tall ? 'tall' : ''}" ${tall ? 'tabindex="0" role="region" aria-label="המילים"' : ''}>${groups.map(([g, l]) => `<section>${groups.length > 1 ? `<h3>${KINDS[g]}</h3>` : ''}<ul>${l.map(cell).join('')}</ul></section>`).join('')}<p class="none" hidden>אין כאן פריטים שמתאימים</p></div></div>`;
+}
+const viewOf = b => { const x = b.closest('[data-o]'); return x ? stateOf(x.dataset.o) : (P.V ??= {}); };
+function sift(root, W) { // רק מסתיר ומציג, בלי לצייר מחדש
+  const q = (W.find || '').trim().toLowerCase(); let n = 0; root.querySelectorAll('.word').forEach(e => { const on = (!q || e.dataset.t.includes(q)) && (!W.state || e.dataset.s === W.state); e.hidden = !on; n += on; });
+  root.querySelectorAll('section').forEach(e => { e.hidden = !e.querySelector('.word:not([hidden])'); }); root.querySelector('.none').hidden = n > 0; root.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (W.state || ''))));
+}
+async function statusBox(kid, p, title) {
+  const k = P.D.kids.find(x => x.id === kid), r = await call('kidLog', kid), ix = Learn.index(BASE, r.packs), an = Learn.analyze(r.log, ix), items = (ix.sources[p]?.items || []).map(i => ix.items.get(i)), st = new Map(items.map(i => [i.id, Learn.status(an, k, i)])); P.V = {};
+  box(`<h2>${esc(title)}</h2><p>${items.length ? `המצב אצל ${esc(k.name)}. ${sumUp([...st.values()])}` : 'עוד אין כאן מילים'}</p>${items.length ? wordGrid(items, st, P.V, null, true) : ''}<div class="acts"><button class="main" data-a="close">סגירה</button></div>`); $('#dlg .acts .main').focus({ preventScroll: true }); // לא לפתוח מקלדת בטלפון
+}
+function examBox(kid, p, title) {
+  const k = P.D.kids.find(x => x.id === kid), a = k.packs[p] || {}, set = (o, t) => async () => { try { await call('editKid', kid, { pack: p, ...o() }); } catch (e) { return $('#err').textContent = e.message; } dlg.close(); await parent(1); toast(t); };
+  act.examon = set(() => ({ exam: true, until: $('#until').value }), 'ההכנה למבחן פועלת'); act.examoff = set(() => ({ exam: false }), 'חזרנו ללמידה הרגילה');
+  box(`<h2>הכנה למבחן</h2><p style="margin-top:8px"><b>${esc(title)}</b>, אצל ${esc(k.name)}</p><p style="margin-top:8px">כל החומר ממשיך לחזור במשחקים, גם מה שכבר נרכש. מה שטועים בו חוזר יותר. הילד לא רואה שזו הכנה למבחן.</p><label style="display:block;margin-top:14px">יום המבחן, לא חובה<input class="txt" type="date" id="until" min="${today()}" value="${esc(a.until || '')}"></label><p style="color:var(--mute);font-size:16px;margin-top:6px">ביום שאחרי המבחן ההכנה נגמרת לבד. בלי תאריך היא נמשכת עד שמסיימים אותה כאן.</p><p class="err" id="err"></p><div class="acts" style="margin-top:4px"><button class="main" data-a="examon">${a.exam ? 'שמירה' : 'הפעלה'}</button>${a.exam ? '<button class="sub" data-a="examoff">סיום ההכנה</button>' : ''}${close}</div>`);
 }
 const cross = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
 const latin = t => t.replace(/’/g, "'").replace(/\s+/g, ' ').trim();
@@ -262,8 +287,9 @@ async function saveWords(box, e, undo) {
   P.D = await call('parent'); showWords(box, undo); return true;
 }
 function showWords(box, undo) {
-  const o = box.dataset.o; stateOf(o).undo = undo; box.querySelector('.wl').innerHTML = wordList(o); const c = $('#n-' + CSS.escape(o)); if (c) c.textContent = nWords(o);
+  const o = box.dataset.o; stateOf(o).undo = undo; const y = box.querySelector('.tall')?.scrollTop || 0; box.querySelector('.wl').innerHTML = wordList(o); siftBox(box); if (y && box.querySelector('.tall')) box.querySelector('.tall').scrollTop = y; const c = $('#n-' + CSS.escape(o)); if (c) c.textContent = nWords(o);
 }
+const siftBox = b => { if (b.querySelector('.find')) sift(b.querySelector('.grid'), stateOf(b.dataset.o)); };
 const nWords = o => { const n = (P.D.words[o] || []).length; return n === 1 ? 'מילה אחת' : n ? `מילים: ${n}` : 'עוד אין ברשימה מילים'; };
 const slim = ({ en, he, type }) => ({ en, he, type });
 async function addWords(box, l, miss = []) {
@@ -364,6 +390,7 @@ const act = {
   async whe(v, b) { const x = boxOf(b), W = stateOf(x.dataset.o), m = W.miss[+v], he = x.querySelector(`.whe[data-v="${v}"]`).value; if (!await saveWords(x, { add: [{ en: m, he, type: 'own' }] })) return; W.miss = W.miss.filter(z => z !== m); showWords(x); x.querySelector('.whe')?.focus(); },
   wskip: (v, b) => { const x = boxOf(b), W = stateOf(x.dataset.o); W.miss.splice(+v, 1); showWords(x, W.undo); }, wall: (v, b) => { const x = boxOf(b), W = stateOf(x.dataset.o); W.all = !W.all; showWords(x, W.undo); },
   wdel: (v, b) => { const x = boxOf(b), w = P.D.words[x.dataset.o].find(z => Learn.wordId(z) === v); return saveWords(x, { remove: [w] }, w); }, wundo: (v, b) => { const x = boxOf(b); return saveWords(x, { add: [slim(stateOf(x.dataset.o).undo)] }); },
+  wstate: (v, b) => { const W = viewOf(b); W.state = v; sift(b.closest('.grid'), W); }, status: (v, b) => statusBox(b.dataset.k, v, b.dataset.n), exam: (v, b) => examBox(b.dataset.k, v, b.dataset.n),
   async kcode() { const id = P.cur; await edit(id, { code: await twice('סיסמה חדשה לילד') }); toast('הסיסמה נשמרה'); },
   nophoto: async () => { await call('setPhoto', P.cur, null); await parent(1); },
   async newcode() { const r = await call('parentCode', await twice('קוד הורים חדש')); showRecovery(r.recovery, () => toast('הקוד הוחלף')); }, folder: () => call('showFolder'),
@@ -386,7 +413,7 @@ document.addEventListener('change', e => {
   if (t.id === 'range') $('#dates').hidden = t.value !== 'dates'; if (t.id === 'kname') run(() => edit(P.cur, { name: t.value }));
   if (t.id === 'photo' && t.files[0]) run(async () => { const m = await createImageBitmap(t.files[0]).catch(() => { throw new Error('אי אפשר לפתוח את התמונה הזאת'); }), s = Math.min(m.width, m.height), c = Object.assign(document.createElement('canvas'), { width: 400, height: 400 }); c.getContext('2d').drawImage(m, (m.width - s) / 2, (m.height - s) / 2, s, s, 0, 0, 400, 400); const b = await new Promise(y => c.toBlob(y, 'image/jpeg', .88)); await call('setPhoto', P.cur, new Uint8Array(await b.arrayBuffer())); await parent(1); });
 });
-document.addEventListener('input', e => { if (e.target.matches('.wadd')) drawSug(boxOf(e.target)); });
+document.addEventListener('input', e => { if (e.target.matches('.wadd')) drawSug(boxOf(e.target)); if (e.target.matches('.wfind')) { const W = viewOf(e.target); W.find = e.target.value; sift(e.target.closest('.grid'), W); } });
 document.addEventListener('paste', e => { // רשימה שמועתקת עם שורה לכל מילה
   const t = e.clipboardData?.getData('text') || ''; if (!e.target.matches('.wadd') || !/[\n,;]/.test(t.trim())) return; e.preventDefault(); const m = Learn.parse(BASE, t); run(() => m.add.length || m.miss.length ? addWords(boxOf(e.target), m.add, m.miss) : toast('לא נמצאו כאן מילים באנגלית'));
 });
