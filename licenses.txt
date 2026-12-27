@@ -1,0 +1,16 @@
+Family English - third-party components
+
+Electron 45.8.2, MIT. See LICENSE and LICENSES.chromium.html in the program folder.
+Fluent Emoji pictures, (c) Microsoft Corporation, MIT. See fluent-emoji.txt. https://github.com/microsoft/fluentui-emoji
+Fredoka font, SIL Open Font License 1.1. See fredoka.txt. https://github.com/hafontia/Fredoka-One
+sherpa-onnx 1.13.8, Apache License 2.0. See apache-2.0.txt. https://github.com/k2-fsa/sherpa-onnx
+fflate, MIT. See fflate.txt. https://github.com/101arrowz/fflate
+espeak-ng and its language data, GNU GPL v3. https://github.com/espeak-ng/espeak-ng (source code is available there)
+
+Voice: Piper voice en_US-kristin-medium, https://huggingface.co/rhasspy/piper-voices
+Trained from scratch by Bryce Beattie on public domain recordings from LibriVox.org. https://brycebeattie.com/files/tts/
+The recordings in resources/app/audio were generated with this voice.
+
+The voice component (resources/app/tts.js together with resources/app/vendor/sherpa-onnx, which contains espeak-ng) runs as a separate
+program and is available under the GNU GPL v3, see gpl-3.0.txt. Its source code: tts.js itself,
+https://github.com/k2-fsa/sherpa-onnx/tree/v1.13.8 and https://github.com/espeak-ng/espeak-ng
