@@ -1,0 +1,10 @@
+/* תוספות לדף ההורים, בעיקר למסך של טלפון */
+.board.web{margin:26px auto 40px;max-width:520px}.board.web>*+*{margin-top:14px}.board.web .chk{justify-content:center}.board.web .err{min-height:26px}
+.webpic img{width:84px}
+#saved{font-size:15px;padding:6px 14px}#saved.warn{background:var(--sun);color:#10363f}
+@media(max-width:560px){
+  .bar .top{gap:8px;flex-wrap:wrap}.bar h1{font-size:26px}.bar .pill{padding:6px 12px;font-size:15px}
+  .tabs button{padding:9px 14px;flex:1}.body{padding-inline:12px}.card{padding:16px 14px}
+  .row{flex-wrap:wrap}.row>span:first-child{flex:1 1 150px}.txt{font-size:16px}
+  dialog{width:96vw;max-width:96vw;padding:18px}
+}
