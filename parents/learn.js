@@ -25,6 +25,35 @@
   const uniq = (a, f = x => x) => { const s = new Set(); return a.filter(x => !s.has(f(x)) && s.add(f(x))); };
   const dayNo = d => Math.round(Date.parse(d + 'T00:00:00Z') / 864e5);
 
+  /* ---- רשימות מילים שההורה כותב ---- */
+  const wordId = w => 'w:' + norm(w.en) + '|' + (w.type || 'other');
+  const banks = new WeakMap();
+  function words(base) { // כל המילים שהתוכנה מכירה, מהבסיסיות והלאה
+    if (!banks.has(base)) banks.set(base, uniq([...base.stages.flatMap(s => [...s.words, ...s.fresh]), ...(base.extra || [])].map(w => ({ ...w, id: wordId(w) })), w => w.id)); return banks.get(base);
+  }
+  const isHe = s => /[\u05d0-\u05ea]/.test(s), bare = s => s.replace(/[\u0591-\u05c7"'׳״]/g, '').trim(), senses = he => he.split(/,| או /).map(bare).filter(Boolean);
+  const lead = /^(to|a|an|the) (?=.)/i; // to go, a cat
+  // הצעות תוך כדי הקלדה, באנגלית או בעברית: קודם מילה זהה, אחר כך התחלה זהה, ובסוף כתיב קרוב
+  function suggest(base, text, n = 6) {
+    const all = words(base), he = isHe(text), q = he ? bare(text) : norm(text).replace(/’/g, "'"); if (!q) return [];
+    const rank = he ? w => { const s = senses(w.he); return s.includes(q) ? 0 : s.some(x => x === 'ל' + q) ? 1 : q.length > 1 && s.some(x => x.startsWith(q)) ? 2 : q.length > 1 && s.some(x => x.startsWith('ל' + q)) ? 3 : 9; }
+      : w => { const e = norm(w.en); return e === q ? 0 : e.startsWith(q) ? 1 : q.length > 2 && e.split(' ').some(x => x.startsWith(q)) ? 2 : 9; };
+    const out = all.map(w => [rank(w), w]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || (a[0] ? a[1].en.length - b[1].en.length : 0)).map(x => ({ ...x[1], exact: !x[0] }));
+    if (!he && !out.length && lead.test(q)) return suggest(base, q.replace(lead, ''), n);
+    if (!he && !out.length && q.length > 3) return all.filter(w => Math.abs(w.en.length - q.length) < 3).map(w => [near(norm(w.en), q), w]).filter(x => x[0] <= (q.length > 6 ? 2 : 1)).sort((a, b) => a[0] - b[0]).slice(0, 3).map(x => ({ ...x[1], close: true }));
+    return out.slice(0, n);
+  }
+  // רשימה שהודבקה: שורה לכל מילה, או מילים שמופרדות בפסיקים, עם תרגום לידן או בלי. miss: מילים שחסר להן תרגום
+  function parse(base, text) {
+    const add = [], miss = [], all = words(base), rows = String(text).split(/[\n\r;]+/).flatMap(r => /[A-Za-z][^,]*,[^,]*[A-Za-z]/.test(r) ? r.split(',') : [r]);
+    for (const r of rows) {
+      const en = (/[A-Za-z][A-Za-z'’ -]*/.exec(r)?.[0] || '').replace(/’/g, "'").replace(/[\s-]+$/, '').replace(/\s+/g, ' '), he = (/[\u05d0-\u05ea][\u0591-\u05ea"'׳״ ,()-]*/.exec(r)?.[0] || '').replace(/[\s,(-]+$/, ''); if (!en) continue;
+      const find = t => all.filter(w => norm(w.en) === norm(t)), whole = find(en), same = whole.length ? whole : find(en.replace(lead, '')), w = he ? same.find(x => senses(x.he).some(s => senses(he).includes(s))) : same[0];
+      if (w) add.push(w); else if (he) add.push({ en, he, type: 'own' }); else miss.push(en);
+    }
+    return { add: uniq(add, wordId), miss: uniq(miss, norm) };
+  }
+
   /* ---- אינדקס של כל מה שאפשר ללמוד ---- */
   function index(base, packs) {
     const items = new Map(), stages = [], sources = { base: { id: 'base', title: 'המסלול הבסיסי', items: [], tales: [] } };
@@ -34,7 +63,7 @@
       if (!sources[src].items.includes(it.id)) sources[src].items.push(it.id);
       return it.id;
     };
-    const word = (w, src, more) => ({ id: 'w:' + norm(w.en) + '|' + (w.type || 'other'), kind: 'word', en: w.en, he: w.he, pic: w.pic, img: w.image && { pack: src, file: w.image }, aud: w.audio && { pack: src, file: w.audio }, ex: (w.ex || w.examples || []).slice(), ...more });
+    const word = (w, src, more) => ({ id: wordId(w), kind: 'word', en: w.en, he: w.he, pic: w.pic, img: w.image && { pack: src, file: w.image }, aud: w.audio && { pack: src, file: w.audio }, ex: (w.ex || w.examples || []).slice(), ...more });
     const sent = (x, src, more) => ({ id: 's:' + norm(x.en), kind: 'sent', en: plain(x.en), he: x.he, aud: x.audio && { pack: src, file: x.audio }, ...more });
     const okSent = en => { const n = plain(en).split(' ').length; return n >= 3 && n <= 10; };
     const tale = (src, id, t, stage) => {
@@ -61,6 +90,11 @@
     const kwPic = new Map(); items.forEach(i => { if (i.kind === 'word' && !kwPic.has(norm(i.en))) kwPic.set(norm(i.en), i); });
     for (const p of packs || []) {
       const src = p.pack_id; sources[src] = { id: src, title: p.title_he, items: [], tales: [] };
+      if (p.list) { // רשימה שההורה כתב: הציור והמשפטים מגיעים מהמאגר, כשהמילה נמצאת בו
+        const bank = p.words.length ? new Map(words(base).map(w => [w.id, w])) : 0;
+        for (const w of p.words) { const b = bank.get(wordId(w)), it = items.get(add(src, word(b || w, src))); (b?.ex || []).filter(x => x.he && okSent(x.en)).forEach(x => add(src, sent(x, src, { stage: it.stage }))); }
+        continue;
+      }
       (p.words || []).forEach(w => add(src, word(w, src)));
       (p.phrases || []).forEach(f => add(src, { ...word({ ...f, type: 'phrase' }, src), when: f.when_he }));
       [...(p.phrases || []), ...(p.text || []), ...(p.words || []).flatMap(w => w.examples || [])].filter(x => okSent(x.en)).forEach(x => add(src, sent(x, src)));
@@ -91,7 +125,7 @@
         x.ok++; x.days.add(e.d); x.games.add(e.k);
         if (x.done) { if (x.doneDay !== e.d) { x.level = Math.min(x.level + 1, T.gaps.length - 1); x.doneDay = e.d; } }
         else if (kind === 'rule' ? x.last20.length >= T.ruleMin && x.days.size > 1 && x.last20.filter(Boolean).length / x.last20.length >= T.ruleOk
-          : x.lapsed ? x.days.size >= T.backDays : kind === 'word' || kind === 'sound' ? x.days.size >= T.days && x.games.size >= T.games : x.days.size >= T.softDays) { x.done = true; x.doneDay = e.d; x.level = 0; x.lapsed = false; }
+          : x.lapsed ? x.days.size >= T.backDays : kind === 'word' || kind === 'sound' ? x.days.size >= T.days && x.games.size >= T.games : x.days.size >= T.softDays) { x.done = x.ever = true; x.doneDay = e.d; x.level = 0; x.lapsed = false; }
       } else {
         x.bad++;
         if (kind === 'rule') { if (x.done && x.last20.filter(Boolean).length / x.last20.length < T.ruleOk) x.done = false; }
@@ -104,13 +138,14 @@
       stage[s] = { n: ix.stages.length, all: true, part: 1 };
       for (const st of ix.stages) {
         const m = rec[s], can = st.core.filter(i => fits(ix.items.get(i), s)), got = can.filter(i => m.get(i)?.done).length;
-        const rules = s === 'r' ? st.rules : [], rulesOk = rules.every(i => m.get(i)?.done);
+        const rules = s === 'r' ? st.rules : [], rulesOk = rules.every(i => m.get(i)?.ever);
         const need = Math.ceil(can.length * st.pass), full = got >= need && rulesOk;
         const passed = Object.values(finals[s + st.n] || {}).some(f => f.n >= f.of && f.ok / f.n >= st.pass);
         const known = probe(s, st.n) === 'known';
-        if ((known && rulesOk) || (full && passed)) continue; // כללי הדקדוק נמדדים גם כשהמילים ידועות
+        if ((known && rulesOk) || passed) continue; // שלב שעברו נשאר מאחור גם כשמילים ממנו נשכחו, והן חוזרות לתרגול.
+        // כללי הדקדוק נמדדים גם כשהמילים ידועות
         const steps = need + rules.length;
-        stage[s] = { n: st.n, name: st.name, got: known ? Math.max(got, need) : got, need, of: can.length, part: Math.min(1, ((known ? need : Math.min(got, need)) + rules.filter(i => m.get(i)?.done).length) / steps), ready: full, probing: probe(s, st.n) === 'open' };
+        stage[s] = { n: st.n, name: st.name, got: known ? Math.max(got, need) : got, need, of: can.length, part: Math.min(1, ((known ? need : Math.min(got, need)) + rules.filter(i => m.get(i)?.ever).length) / steps), ready: full, probing: probe(s, st.n) === 'open' };
         break;
       }
     }
@@ -165,7 +200,7 @@
       const x = m.get(i), it = ix.items.get(i);
       if (!x) (src !== 'base' || it.stage === st.n ? out.fresh : out.rest).push(i);
       else if (x.done) (lack(x, today, an.count) ? out.due : out.rest).push(i);
-      else if (x.lastOk && src === 'base' && it.stage < st.n) out.rest.push(i); // שלב שכבר עברו: חוזרים רק למה שנכשל
+      else if (x.lastOk && !x.ever && src === 'base' && it.stage < st.n) out.rest.push(i); // שלב שכבר עברו: חוזרים רק למה שנכשל או נשכח
       else if (x.lastOk && x.last === today) out.did.push(i); else out.learn.push(i);
     }
     const age = i => m.get(i)?.at || 0;
@@ -186,6 +221,7 @@
       const srcs = f.length ? ['base'] : ['base', ...Object.keys(kid.packs || {}).filter(p => ix.sources[p])];
       const q = srcs.map(p => split(cx, p, s, g)), all = k => weave(q.map(x => x[k]));
       const learn = all('learn'), busy = learn.length + all('did').length;
+      if (!f.length && g === 'gap') { const due = i => i[0] === 'r' && !cx.an.rec.r.get(i)?.ever; take([...q[0].learn, ...q[0].did, ...q[0].fresh, ...q[0].rest].filter(due), 5); } // כללי הדקדוק נלמדים רק כאן, ובלעדיהם אין מעבר שלב
       if (!f.length && cx.an.stage[s].probing) take(q[0].fresh, 5); // תחילת שלב: בודקים מהר אם הוא כבר ידוע
       take(all('due'), 3); take(learn, busy >= T.active ? n : 5); take(all('fresh'), busy >= T.active * 2 ? 0 : n); take(learn, n); take(all('did'), n); take(all('rest'), n); take(all('fresh'), n);
     }
@@ -203,7 +239,9 @@
   function best(cx, games, log) { // ההצעה הראשית: המשחק שתורגל הכי פחות לאחרונה, וסיפור כשיש מיקוד בסיפור
     const last = {}; log.forEach((e, i) => { if (e.k) last[e.g || e.k] = i + 1; });
     const f = focusOf(cx.kid).some(p => cx.ix.sources[p]?.tales.length);
-    const w = g => (last[g] || 0) - (f && (g === 'story' || g === 'tale') ? 40 : 0);
+    const st = cx.an.stage, on = [...'rwl'].filter(s => cx.kid.skills[s] && (s !== 'l' || cx.sound)), top = Math.max(...on.map(s => st[s].n));
+    const lag = g => { const x = st[GAMES[g].s]; return Math.min(60, (top - x.n) * 20) + (g === 'gap' && x.got >= x.need && !x.ready && !x.all ? 30 : 0); }; // מיומנות שנשארה מאחור, או כללים שחוסמים את המעבר, מוצעים קודם
+    const w = g => (last[g] || 0) - (f && (g === 'story' || g === 'tale') ? 40 : 0) - (f ? 0 : lag(g));
     return [...games].sort((a, b) => w(a) - w(b))[0];
   }
 
@@ -304,5 +342,5 @@
       if (ids.length) out[s] = { of: ids.length, done: ids.filter(i => an.rec[s].get(i)?.done).length, seen: ids.filter(i => an.rec[s].has(i)).length };
     } return out;
   }
-  return { GAMES, SKILLS, T, index, analyze, pick, pool, open, best, ask, pairs, final, talesFor, hard, packProgress, others, mix, uniq, plain, norm, focusOf, can, near };
+  return { GAMES, SKILLS, T, wordId, words, suggest, parse, index, analyze, pick, pool, open, best, ask, pairs, final, talesFor, hard, packProgress, others, mix, uniq, plain, norm, focusOf, can, near };
 });
