@@ -44,7 +44,7 @@ async function login(kids) {
 <div class="house ${kids.length > 5 ? 'many' : ''}"><svg class="roof" viewBox="0 0 600 120" aria-hidden="true"><path d="M430 14h46v70h-46z" fill="#b93c29"/><path d="M424 6h58v14h-58z" fill="#fff"/><path d="M90 24h420l90 96H0z" fill="#0f5561"/><path d="M372 24h138l90 96H372z" fill="#0a3f49"/><path d="M66 50h468M40 78h520M16 103h568" stroke="#ffffff1f" stroke-width="4"/></svg>
 <div class="wall"><div class="wins">${kids.map(k => `<button class="win" data-a="enter" data-v="${k.id}" data-n="${esc(k.name)}" data-l="${k.locked ? 1 : ''}"><span class="glass">${faceOf(k)}</span><span class="nm">${esc(k.name)}${k.locked ? lock : ''}</span></button>`).join('')}</div>
 <div class="ground"><div class="bush">${bush}</div><button class="door" data-a="door"><i></i>הורים<small id="doornote">כניסה עם קוד</small></button><div class="bush">${bush}</div></div></div></div><div class="path" style="height:34px"></div>${B.old ? '<p class="late">הגיבוי לא התעדכן יותר משבועיים. כדאי שהורה ייכנס להגדרות</p>' : ''}</main>`;
-  call('hasUpdate').then(y => { const e = $('#doornote'); if (y && e) e.textContent = 'יש עדכון לתוכנה'; }).catch(() => {});
+  seeUpd();
 }
 let pin = '', pinDo;
 function askPin(title, note, fn, more = '') {
@@ -68,7 +68,7 @@ function think() { me.an = Learn.analyze(me.log, me.ix); me.cx = { ix: me.ix, an
 function home() {
   flush(); hush(); clearInterval(G?.tick); G = null; think(); const k = me.kid, open = Learn.open(me.cx), hero = Learn.best(me.cx, open, me.log);
   const tile = (g, big) => { const x = GAMES[g]; return `<button class="tile ${big ? 'hero' : ''} ${DARK[g] ? 'dark' : ''}" style="--c:${COLORS[g]}" data-a="game" data-v="${g}">${big ? `<div><span>בשבילך עכשיו</span><b>${x.n}</b><span>${x.d}</span><br><i class="go" style="font-style:normal">מתחילים</i></div>` : `<b>${x.n}</b><span>${x.d}</span>`}<span class="art" style="padding-inline:0">${sceneSvg(g)}</span></button>`; };
-  const boss = [...'rlw'].filter(s => k.skills[s] && me.an.stage[s].ready && (s !== 'l' || me.sound)).map(s => `<button class="tile boss" data-a="boss" data-v="${s}">${pic('trophy')}<div><b>האתגר הגדול ב${SKILLS[s]}</b><span>עשר שאלות, ומי שמצליח עובר לשלב הבא</span></div></button>`).join('');
+  const boss = [...'rlw'].filter(s => k.skills[s] && me.an.stage[s].ready && (s !== 'l' || me.sound)).map(s => `<button class="tile boss" data-a="boss" data-v="${s}">${pic('trophy')}<div><b>האתגר הגדול ב${SKILLS[s]}</b><span>${me.ix.stages[me.an.stage[s].n - 1].exam[s] ? 'טקסט חדש ועשר שאלות' : 'עשר שאלות'}, ומי שמצליח עובר לשלב הבא</span></div></button>`).join('');
   const later = Object.keys(GAMES).filter(g => !open.includes(g) && k.skills[GAMES[g].s] && (GAMES[g].s !== 'l' || me.sound)).map(g => GAMES[g].n.replace('?', ''));
   const ws = Learn.uniq([...'rlw'].flatMap(s => [...me.an.rec[s].values()]).filter(x => x.ok && x.id[0] === 'w' && me.ix.items.has(x.id)).sort((a, b) => b.at - a.at), x => x.id);
   scrollTo(0, 0); app.innerHTML = `<main class="scene kid">${land}<div class="wrap"><div class="top"><span class="av">${faceOf(k)}</span><h1>שלום, ${esc(k.name)}</h1><button class="pill ${me.sound ? '' : 'off'}" data-a="sound" aria-pressed="${me.sound}">${me.sound ? 'הקול פועל' : 'משחקים בשקט'}</button><button class="pill" data-a="out">החלפת משתמש</button></div>
@@ -90,10 +90,10 @@ function flush() { if (G?.q && !G.done && G.x?.length && G.g !== 'pairs') { G.do
 function start(g) {
   hush(); clearInterval(G?.tick); think(); G = { g, r: rid(), i: 0, good: 0, total: 0, won: [], met: new Set() };
   if (g === 'pairs') return pairs(); if (g === 'race') return race();
-  if (g === 'story' || g === 'tale') return story(Learn.talesFor(me.cx)[0]);
+  if (g === 'story' || g === 'tale') return story(Learn.talesFor(me.cx, g)[0]);
   G.items = Learn.pick(me.cx, g); if (g === 'sent') G.items = G.items.slice(0, 6); if (!G.items.length) return home(); next();
 }
-function boss(s) { hush(); think(); G = { g: 'boss', s, r: rid(), i: 0, good: 0, total: 0, won: [], met: new Set(), fixed: Learn.final(me.cx, s) }; next(); }
+function boss(s) { hush(); think(); G = { g: 'boss', s, r: rid(), i: 0, good: 0, total: 0, won: [], met: new Set(), fixed: Learn.final(me.cx, s) }; const t = G.fixed[0]?.tale; if (!t) return next(); G.tale = t; G.src = t.src; read(t, s === 'r'); }
 const count = () => (G.items || G.fixed).length;
 function shell(b, bar) {
   scrollTo(0, 0); app.innerHTML = `<main class="scene play">${land}<div class="top wrap"><button class="pill" data-a="home">יציאה</button>${bar || `<div class="dots" role="img" aria-label="התקדמות במשחק">${Array.from({ length: Math.min(30, G.items || G.fixed ? count() : 0) }, (_, i) => `<i class="${i < G.i ? 'on' : ''}"></i>`).join('')}</div>`}<span class="av" style="width:48px;height:48px">${faceOf(me.kid)}</span></div><section class="board">${b}</section></main>`;
@@ -109,17 +109,18 @@ function next() {
     if (it.kind !== 'sent' && it.kind !== 'quest' && !G.met.has(it.id) && (!seen && !me.an.met.has(it.id) && !probing || x && !x.done && x.bad >= 3 && !x.lastOk || it.kind === 'rule' && !me.an.met.has(it.id))) return meet(it);
     q = it.tale ? it : Learn.ask(me.cx, it, G.g);
   }
-  show(q); const n = (G.fixed || G.items)[G.i + 1]; if (n && G.fixed) warm(n); else if (n && me.sound && (n.kind === 'word')) fetch(urlOf(n.en, n.aud)).catch(() => {});
+  show(q); const n = (G.fixed || G.items)[G.i + 1]; if (n && G.fixed) { if (!n.tale) warm(n); } else if (n && me.sound && (n.kind === 'word')) fetch(urlOf(n.en, n.aud)).catch(() => {});
 }
 function meet(it) { // היכרות עם פריט חדש, או מבט נוסף על פריט שלא מצליח
   G.met.add(it.id); note('meet', it.id); G.q = null;
   if (it.kind === 'rule') return shell(`<h2>${esc(it.he)}</h2><div class="explain">${esc(it.explain)}</div><div class="exs">${it.list.slice(0, 3).map(e => `<p>${gapFill(e.en, 1)}<small>${esc(e.he)}</small></p>`).join('')}</div><button class="next" data-a="go">הבנתי, מתרגלים</button>`);
   const w = it.kind === 'sound' ? it.kw.slice(0, 3).map(k => [k, me.ix.word(k)]) : null;
   shell(w ? `<div class="meet"><h2>${it.en.length === 1 ? 'מכירים אות' : 'מכירים צירוף אותיות'}</h2><div class="bigen">${it.en.length === 1 ? esc(it.en.toUpperCase()) + ' ' : ''}${esc(it.en)}</div><p class="cap">הצליל: ${esc(it.he)}</p><div class="kws">${w.map(([k, o]) => `<div>${o?.pic ? pic(o.pic) : ''}${en(k)}${o ? `<br>${esc(o.he)}` : ''}</div>`).join('')}</div></div>`
-    : `<div class="meet"><h2>מילה חדשה</h2><div class="pic" ${itemPic(it) ? '' : 'hidden'}>${itemPic(it)}</div><div class="bigen">${esc(it.en)}</div><p class="cap">${esc(it.he)}</p>${it.when ? `<p>${esc(it.when)}</p>` : ''}${it.ex?.[0] ? `<p class="gapline" style="font-size:22px">${gapFill(it.ex[0].en, 1)}</p><p>${esc(it.ex[0].he)}</p>` : ''}</div>`);
+    : `<div class="meet"><h2>מילה חדשה</h2><div class="pic" ${itemPic(it) ? '' : 'hidden'}>${itemPic(it)}</div><div class="bigen">${esc(it.en)}</div><p class="cap">${esc(it.he)}</p>${it.when ? `<p>${esc(it.when)}</p>` : ''}${it.ex?.[0] ? `<p class="gapline" style="font-size:22px">${gapFill(it.ex[0].en, 1)}</p>${it.ex[0].he ? `<p>${esc(it.ex[0].he)}</p>` : ''}` : ''}</div>`);
   $('.board').insertAdjacentHTML('beforeend', `<div class="acts" style="justify-content:center;margin:14px 0 0">${me.sound ? `<button class="sub" data-a="hearit">להשמיע</button>` : ''}<button class="next" data-a="go">הבנתי</button></div>`);
   G.hear = async () => { if (w) { for (const [k] of w) { const n = playing; if (!await play(k) || playing !== n + 1) break; } } else play(it.en, it.aud); }; if (me.sound) G.hear();
 }
+const examEar = q => G.fixed && G.s === 'l' && q.tale; // באתגר השמיעה שומעים שוב, אבל לא רואים את הטקסט
 const gapFill = (t, on) => { const m = /^([^\[]*)\[([^\]]+)\](.*)$/s.exec(t); return m ? `${esc(m[1])}${on ? `<b>${esc(m[2])}</b>` : '<i id="hole">&nbsp;</i>'}${esc(m[3])}` : esc(t); };
 function show(q) {
   Object.assign(G, { q, x: [], done: 0, help: 0, pos: 0, t0: Date.now() }); let h = q.title ? `<h2>${esc(q.title)}</h2>` : '';
@@ -132,7 +133,7 @@ function show(q) {
   if (q.type === 'choice') h += `<div class="opts ${q.wide ? 'wide' : ''}">${q.opts.map((o, i) => `<button class="opt ${o.he && !o.en ? 'he' : ''}" data-a="pick" data-v="${i}">${itemPic(o)}${o.en ? `<span>${esc(o.en)}</span>` : ''}${o.he ? `<small>${esc(o.he)}</small>` : ''}</button>`).join('')}</div>`;
   if (q.type === 'build') h += `<div class="slots">${q.tokens.map(() => '<i></i>').join('')}</div><div class="chips">${q.chips.map(t => `<button class="${q.sep ? 't' : ''}" data-a="tok" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
   if (q.type === 'order') h += `<div class="list">${Learn.mix(q.tokens.map((t, i) => [t, i])).map(([t, i]) => `<button class="opt" data-a="ord" data-v="${i}">${esc(t)}</button>`).join('')}</div>`;
-  h += say; if (q.rule) h += '<button class="sub" data-a="rule">תזכורת לכלל</button>'; if (G.tale) h += '<p class="tale" id="back" hidden></p><button class="sub" data-a="back">להציץ בסיפור</button>';
+  h += say; if (q.rule) h += '<button class="sub" data-a="rule">תזכורת לכלל</button>'; if (examEar(q)) h += '<p id="txt"></p><button class="sub" data-a="tell">לשמוע שוב</button>'; else if (G.tale && (!G.fixed || q.tale)) h += `<p class="tale" id="back" hidden></p><button class="sub" data-a="back">${G.fixed ? 'לחזור לטקסט' : 'להציץ בסיפור'}</button>`;
   if (!q.audio && q.audioHint && me.sound && me.kid.skills.l) h += '<button class="sub" data-a="hint">לשמוע את המילה</button>';
   shell(h, G.bar?.()); if (q.audio) ear();
 }
@@ -150,7 +151,7 @@ function pick(i, b) {
   if (o.v === q.ans) { b.classList.add('good'); return won(); }
   b.classList.add('miss', 'shake'); G.x.push(o.v);
   if (G.g === 'race') { G.done = 1; write(q, false, G.x); $$('.opt').forEach((z, k) => q.opts[k].v === q.ans && z.classList.add('good')); const g = G; return setTimeout(() => { if (G === g && G.q === q) { G.i++; raceNext(); } }, 1300); }
-  $('.say').textContent = G.tale && q.from?.length ? 'התשובה מסומנת בסיפור, כדאי להסתכל שוב' : 'עוד לא, אפשר לנסות שוב'; if (G.tale && q.from?.length) peek(1); if (q.audio) ear();
+  const mark = $('#back') && q.from?.length; $('.say').textContent = mark ? 'התשובה מסומנת בטקסט, כדאי להסתכל שוב' : 'עוד לא, אפשר לנסות שוב'; if (mark) peek(1); if (q.audio) ear();
 }
 function tok(b) {
   const q = G.q; if (!q || G.done || b.classList.contains('used')) return; const v = b.dataset.v;
@@ -169,13 +170,15 @@ function story(t) {
   G.tale = t; G.src = t.src; note('read', t.key); const s = GAMES[G.g].s, m = me.an.rec[s];
   const q = t.quests.map(i => me.ix.items.get(i)), rank = i => { const x = m.get(i.id); return !x ? 0 : x.done ? 2 : x.last === today() && x.lastOk ? 1 : 0; };
   const l = [...q].filter(i => !i.events).sort((a, b) => rank(a) - rank(b)).slice(0, 6), o = q.find(i => i.events); if (o && rank(o) < 2) l.push(o);
-  G.items = l.sort((a, b) => !!a.events - !!b.events || (a.from[0] || 0) - (b.from[0] || 0)).map(i => ({ ...Learn.ask(me.cx, i, G.g), src: t.src, tale: 1, kind: 'quest' }));
-  const art = t.pics.length ? `<div class="talepic">${t.pics.map(p => `<div style="width:27%;max-width:110px">${pic(p)}</div>`).join('')}</div>` : '';
-  if (G.g === 'story') { shell(`${art}<h2 class="en" style="margin-top:14px;font-size:28px">${esc(t.title)}</h2><p class="tale">${para(t)}</p><p class="heb" id="heb">לחיצה על משפט מציגה את התרגום שלו</p><div class="acts" style="justify-content:center;margin:14px 0 0"><button class="main" data-a="next">קראתי, אפשר לשאול</button></div>`); return; }
-  shell(`${art}<h2 class="en" style="margin-top:14px;font-size:28px">${esc(t.title)}</h2><p>מקשיבים לכל הסיפור, ואז עונים</p><button class="ear" data-a="tell" aria-label="להשמיע את הסיפור">${spk}</button><p id="txt"></p><button class="main" data-a="next">הקשבתי, אפשר לשאול</button>`); tell();
+  G.items = l.sort((a, b) => !!a.events - !!b.events || (a.from[0] || 0) - (b.from[0] || 0)).map(i => ({ ...Learn.ask(me.cx, i, G.g), src: t.src, tale: 1, kind: 'quest' })); read(t, G.g === 'story');
+}
+function read(t, eyes) { // הטקסט עצמו, לפני השאלות
+  const test = G.fixed && '<p>טקסט חדש, ואחריו עשר שאלות</p>' || '', art = t.pics.length ? `<div class="talepic">${t.pics.map(p => `<div style="width:27%;max-width:110px">${pic(p)}</div>`).join('')}</div>` : '';
+  if (eyes) { shell(`${art}<h2 class="en" style="margin-top:14px;font-size:28px">${esc(t.title)}</h2>${test}<p class="tale">${para(t)}</p>${test ? '' : '<p class="heb" id="heb">לחיצה על משפט מציגה את התרגום שלו</p>'}<div class="acts" style="justify-content:center;margin:14px 0 0"><button class="main" data-a="next">קראתי, אפשר לשאול</button></div>`); return; }
+  shell(`${art}<h2 class="en" style="margin-top:14px;font-size:28px">${esc(t.title)}</h2>${test}<p>מקשיבים עד הסוף, ואז עונים</p><button class="ear" data-a="tell" aria-label="להשמיע את הסיפור">${spk}</button><p id="txt"></p><button class="main" data-a="next">הקשבתי, אפשר לשאול</button>`); tell();
 }
 async function tell() { const g = G, t = G.tale; for (let i = 0; i < t.text.length; i++) { const n = playing, e = $('#txt'); if (e) e.textContent = `משפט ${i + 1} מתוך ${t.text.length}`; if (t.text[i + 1] && !t.text[i + 1].audio) fetch(urlOf(t.text[i + 1].en)).catch(() => {}); const ok = await play(t.text[i].en, t.text[i].audio && { pack: t.src, file: t.text[i].audio }); if (G !== g || playing !== n + 1) return; if (!ok) { if ($('#txt')) $('#txt').textContent = 'הקול לא זמין כרגע'; return; } } const e = $('#txt'); if (e) e.textContent = 'זה הסוף. אפשר לשמוע שוב'; }
-function line(i) { const s = G.tale.text[i]; $$('.tale span').forEach(e => e.classList.toggle('now', e.dataset.v == i)); const h = $('#heb'); if (h) h.textContent = s.he; else $('.say').textContent = s.he; if (G.q) G.help = 1; if (me.sound && me.kid.skills.l) play(s.en, s.audio && { pack: G.src, file: s.audio }); }
+function line(i) { if (G.fixed) return; const s = G.tale.text[i]; $$('.tale span').forEach(e => e.classList.toggle('now', e.dataset.v == i)); const h = $('#heb'); if (h) h.textContent = s.he; else $('.say').textContent = s.he; if (G.q) G.help = 1; if (me.sound && me.kid.skills.l) play(s.en, s.audio && { pack: G.src, file: s.audio }); }
 function peek(m) { const e = $('#back'); e.hidden = false; e.innerHTML = para(G.tale, m ? G.q.from : null); G.help = 1; e.querySelector('mark')?.scrollIntoView({ block: 'nearest' }); }
 
 /* ---------- זוגות ומרוץ ---------- */
@@ -199,7 +202,7 @@ function raceNext() { if (Date.now() > G.until) { clearInterval(G.tick); return 
 /* ---------- סוף סבב ---------- */
 function end() {
   clearInterval(G.tick); G.q = null; const b = G.fixed, pass = b && G.good / b.length >= me.ix.stages[(b[0].it.stage || 1) - 1].pass, w = Learn.uniq(G.won.filter(i => i && (i.kind === 'word' || i.kind === 'sound')), i => i.id);
-  shell(`<div class="pic">${b ? pic(pass ? 'trophy' : me.kid.fig) : faceOf(me.kid)}</div><h1>${b ? (pass ? 'עברת לשלב הבא!' : 'כמעט, ועוד קצת תרגול') : 'סיימנו!'}</h1><p style="margin:10px 0 6px;font-size:20px">${G.total ? `בניסיון הראשון הצלחת ב־${G.good} מתוך ${G.total}` : 'אפשר לנסות שוב מתי שרוצים'}</p>${w.length ? `<p>מעכשיו זה שלך: ${w.map(i => en(i.en)).join(' ')}</p>` : ''}<div class="acts" style="justify-content:center;margin:18px 0 0"><button class="main" data-a="home">למסך הבית</button>${b ? '' : `<button class="sub" data-a="game" data-v="${G.g}">עוד סיבוב</button>`}</div>`, ' ');
+  shell(`<div class="pic">${b ? pic(pass ? 'trophy' : me.kid.fig) : faceOf(me.kid)}</div><h1>${b ? (pass ? (b[0].it.stage === me.ix.stages.length ? 'סיימת את כל המסלול!' : 'עברת לשלב הבא!') : 'כמעט, ועוד קצת תרגול') : 'סיימנו!'}</h1><p style="margin:10px 0 6px;font-size:20px">${G.total ? `בניסיון הראשון הצלחת ב־${G.good} מתוך ${G.total}` : 'אפשר לנסות שוב מתי שרוצים'}</p>${w.length ? `<p>מעכשיו זה שלך: ${w.map(i => en(i.en)).join(' ')}</p>` : ''}<div class="acts" style="justify-content:center;margin:18px 0 0"><button class="main" data-a="home">למסך הבית</button>${b ? '' : `<button class="sub" data-a="game" data-v="${G.g}">עוד סיבוב</button>`}</div>`, ' ');
 }
 
 /* ---------- הורים ---------- */
@@ -208,7 +211,7 @@ async function parent(keep) {
   if (P.tab === 'set') P.B = await call('backupInfo');
   if (P.tab === 'kids' && P.cur) { const r = await call('kidLog', P.cur), ix = Learn.index(BASE, r.packs), an = Learn.analyze(r.log, ix); P.see = { ...r, ix, an }; }
   const t = (v, n) => `<button role="tab" data-a="tab" data-v="${v}" aria-selected="${P.tab === v}">${n}</button>`;
-  scrollTo(0, 0); app.innerHTML = `<main class="par" style="height:100%;overflow:auto"><header class="bar"><div class="wrap"><div class="top"><h1>אזור ההורים</h1>${api.web ? '<button class="pill" id="saved" data-a="websync" role="status"></button>' : ''}<button class="pill" data-a="out">יציאה</button></div><div class="tabs" role="tablist">${t('kids', 'הילדים')}${t('lib', 'הספרייה')}${t('set', 'הגדרות')}</div></div></header><div class="body"><div class="wrap">${P.upd.info && P.tab !== 'set' ? `<section class="card upbar"><p><b>יש גרסה חדשה של התוכנה</b></p><button class="sub" data-a="tab" data-v="set">לפרטים</button></section>` : ''}${P.tab === 'kids' ? kidsTab() : P.tab === 'lib' ? libTab() : api.web ? webSet() : setTab()}</div></div></main>`; drawUpd(); if (api.web) webState(); if (keep) app.firstChild.scrollTop = y;
+  scrollTo(0, 0); app.innerHTML = `<main class="par" style="height:100%;overflow:auto"><header class="bar"><div class="wrap"><div class="top"><h1>אזור ההורים</h1>${api.web ? '<button class="pill" id="saved" data-a="websync" role="status"></button>' : ''}<button class="pill" data-a="out">יציאה</button></div><div class="tabs" role="tablist">${t('kids', 'הילדים')}${t('lib', 'הספרייה')}${t('set', 'הגדרות')}</div></div></header><div class="body"><div class="wrap"><div id="upnew"></div>${P.tab === 'kids' ? kidsTab() : P.tab === 'lib' ? libTab() : api.web ? webSet() : setTab()}</div></div></main>`; drawUpd(); if (api.web) webState(); if (keep) app.firstChild.scrollTop = y;
 }
 const packRow = (k, p, label, sub = '') => { const a = k.packs[p.id]; return `<div class="row"><span>${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><label class="chk"><input type="checkbox" id="a-${k.id}-${p.id}" data-c="assign" data-k="${k.id}" data-v="${p.id}" ${a ? 'checked' : ''}>שיוך</label><label class="chk ${a ? '' : 'off'}"><input type="checkbox" id="f-${k.id}-${p.id}" data-c="focus" data-k="${k.id}" data-v="${p.id}" ${a?.focus ? 'checked' : ''} ${a ? '' : 'disabled'}>מיקוד</label></div>`; };
 function kidsTab() {
@@ -231,7 +234,7 @@ const counts = c => [c.text && `טקסט של ${c.text} משפטים`, c.words &
 function libTab() {
   const { D } = P; return `<div class="acts"><button class="main" data-a="packfile">הוספת חבילה מקובץ</button><button class="sub" style="min-height:52px" data-a="packpaste">הדבקת חבילה כטקסט</button></div>
 <div class="packs"><section class="card"><h2>איך מכינים חבילה חדשה</h2><p>מוסרים את הפרומפט הזה לכל כלי בינה מלאכותית, יחד עם סיפור, רשימת מילים או נושא. הכלי שואל מה צריך, ובסוף מוסר חבילה שמוסיפים כאן.</p><div class="acts" style="margin:14px 0 0"><button class="sub" data-a="prompt">הורדת הפרומפט</button><button class="sub" data-a="copyprompt">העתקת הפרומפט</button></div></section>
-<section class="card"><div class="ph"><img style="width:64px" alt="" src="${pics('open-book')}"><div><h2>המסלול הבסיסי</h2><p style="color:var(--mute);font-size:16px">מהאותיות ועד המשפט הראשון, ארבעה שלבים. זמין תמיד לכל הילדים</p></div></div></section>
+<section class="card"><div class="ph"><img style="width:64px" alt="" src="${pics('open-book')}"><div><h2>המסלול הבסיסי</h2><p style="color:var(--mute);font-size:16px">מהאותיות ועד טקסטים מלאים, שנים עשר שלבים. זמין תמיד לכל הילדים</p></div></div></section>
 ${D.library.map(p => `<section class="card"><div class="ph"><img style="width:64px" alt="" src="${pics('package')}"><div><h2>${esc(p.title)}</h2><p style="color:var(--mute);font-size:16px">${esc(p.about || '')}</p></div></div><p style="font-size:15px">${esc(counts(p.counts))}</p>${D.kids.map(k => packRow(k, p, k.name)).join('')}<div class="row"><span></span><button class="sub danger" data-a="rmpack" data-v="${p.id}" data-n="${esc(p.title)}">הסרה מהספרייה</button></div></section>`).join('')}</div>`;
 }
 const when = t => { const n = Date.now() - t; return n < 6e4 ? 'ממש עכשיו' : n < 36e5 ? `לפני ${Math.round(n / 6e4)} דקות` : new Date(t).toLocaleString('he-IL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); };
@@ -248,7 +251,10 @@ function updCard() { // בלי רשת הכרטיס רק מסביר, ולא מפ�
     : u.step === 'ready' ? by(`גרסה ${esc(i.version)} ירדה ונבדקה. בלחיצה התוכנה תיסגר, וחלונות יבקש אישור של מנהל המחשב. בסיום פותחים שוב מהסמל בשולחן העבודה.`) + list + (u.error ? `<p class="err" style="min-height:0">${esc(u.error)}</p>` : '') + btn('updinstall', 'סגירה והתקנה')
     : by(u.step === 'latest' ? 'הגרסה שמותקנת כאן היא החדשה ביותר.' : u.step === 'offline' ? 'לא הצלחתי לבדוק אם יש גרסה חדשה. אולי אין כרגע רשת, והלמידה ממשיכה כרגיל.' : u.step === 'checking' ? 'בודק אם יש גרסה חדשה.' : 'התוכנה בודקת לבד אם יש גרסה חדשה, כשיש רשת. מתקינים רק מכאן, באישור הורה.') + btn('updcheck', 'בדיקה עכשיו', 'sub');
 }
-let updTimer; function drawUpd() { clearTimeout(updTimer); const e = $('#upd'); if (!e) return; e.innerHTML = updCard(); if (['loading', 'checking'].includes(P?.upd?.step)) updTimer = setTimeout(() => run(async () => { if (!P) return; P.upd = await call('updateState'); drawUpd(); }), 700); }
+// הודעה על גרסה חדשה מופיעה לבד, גם כשהמסך כבר פתוח
+async function seeUpd() { if (api.web || !($('#doornote') || P)) return; try { if (!await call('hasUpdate')) return; const e = $('#doornote'); if (e) e.textContent = 'יש עדכון לתוכנה'; if (P && !P.upd?.info) { const u = await call('updateState'); if (P) { P.upd = u; drawUpd(); } } } catch { /* ננסה שוב בפעם הבאה */ } }
+setInterval(seeUpd, 5000);
+let updTimer; function drawUpd() { clearTimeout(updTimer); const n = $('#upnew'), e = $('#upd'); if (n) n.innerHTML = P?.upd?.info && P.tab !== 'set' ? '<section class="card upbar"><p><b>יש גרסה חדשה של התוכנה</b></p><button class="sub" data-a="tab" data-v="set">לפרטים</button></section>' : ''; if (!e) return; e.innerHTML = updCard(); if (['loading', 'checking'].includes(P?.upd?.step)) updTimer = setTimeout(() => run(async () => { if (!P) return; P.upd = await call('updateState'); drawUpd(); }), 700); }
 const setTab = () => `<div class="cols">${backCard()}<section class="card"><h2>עדכון התוכנה</h2><div id="upd"></div></section><section class="card"><h2>קוד ההורים</h2><p>החלפת הקוד יוצרת גם קוד חדש לשעת הצורך</p><div class="acts" style="margin:14px 0 0"><button class="sub" data-a="newcode">החלפת הקוד</button></div></section>
 <section class="card"><h2>הנתונים במחשב</h2><p>כאן נשמרים הילדים, התשובות והחבילות. העותק הזה מלא ונשאר תמיד במחשב, גם כשיש גיבוי.</p><p class="sel en" style="display:block;margin:10px 0">${esc(P.D.dir)}</p><button class="sub" data-a="folder">פתיחת התיקייה</button></section>
 <section class="card"><h2>על התוכנה</h2><p>אנגלית למשפחה, גרסה ${esc(P.D.version)}. הלמידה עובדת בלי רשת. כשיש רשת, התוכנה בודקת אם יצאה גרסה חדשה. מידע על המשפחה יוצא מהמחשב רק לגיבוי, בחשבון הגוגל שבחרתם.</p><p style="font-size:14px">הציורים של המילים הם מאוסף Fluent Emoji של מיקרוסופט, ברישיון פתוח. הקול נוצר במחשב, על בסיס הקלטות של מתנדבים באתר LibriVox, שהן נחלת הכלל. הרישיונות נמצאים בתיקיית התוכנה.</p></section></div>`;
