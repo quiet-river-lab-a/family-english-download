@@ -1,0 +1,51 @@
+# שומר קובצי התקנה באזור Releases, או מוחק משם גרסה. עובד רק לפי store/order.json שנדחף לענף זמני
+# שמירה: {"do":"save","tag":"v1.13.0","files":[{"name":"X.exe","size":1,"sha256":"…","parts":["store/X.exe.0"]}]}, או "url" במקום parts
+# מחיקה: {"do":"delete","tag":"v1.13.0"}. מחיקה היא סופית, ולכן רק אחרי אישור מפורש של בעל המאגר
+name: store
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['store/order.json']
+permissions:
+  contents: write
+concurrency: store
+jobs:
+  store:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: |
+          set -euo pipefail
+          O=store/order.json; DO=$(jq -r .do $O); TAG=$(jq -r .tag $O)
+          [[ $TAG =~ ^(v[0-9]+\.[0-9]+\.[0-9]+|trial-[0-9]+)$ ]] || { echo "::error::tag"; exit 1; }
+          if [ "$DO" = delete ]; then
+            # גרסה שהאתר עוד מפנה אליה לא נמחקת
+            git fetch -q --depth 1 origin main
+            for f in update.json index.html; do if git show "FETCH_HEAD:$f" | grep -qF "releases/download/$TAG/"; then echo "::error::$f points to $TAG"; exit 1; fi; done
+            gh release delete "$TAG" -R "$REPO" --cleanup-tag --yes; exit 0
+          fi
+          [ "$DO" = save ] || { echo "::error::do"; exit 1; }
+          # גרסה שמורה לא נדרסת אף פעם
+          if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then echo "::error::$TAG exists"; exit 1; fi
+          OUT=$RUNNER_TEMP/out; mkdir "$OUT"; N=$(jq '.files|length' $O); [ "$N" -gt 0 ]
+          for ((i=0;i<N;i++)); do
+            f() { jq -r ".files[$i].$1" $O; }
+            NAME=$(f name); [[ $NAME =~ ^[A-Za-z0-9.-]+\.exe$ ]] || { echo "::error::name"; exit 1; }
+            URL=$(f 'url // empty')
+            if [ -n "$URL" ]; then [[ $URL == "https://github.com/$REPO/"* ]]; curl -fsSL --retry 3 -o "$OUT/$NAME" "$URL"
+            else jq -r ".files[$i].parts[]" $O | while read -r p; do [[ $p =~ ^store/[A-Za-z0-9.-]+$ ]]; cat "$p"; done > "$OUT/$NAME"; fi
+            [ "$(stat -c %s "$OUT/$NAME")" = "$(f size)" ]; echo "$(f sha256)  $OUT/$NAME" | sha256sum -c
+          done
+          PRE=(); [[ $TAG == trial-* ]] && PRE=(--prerelease)
+          gh release create "$TAG" "$OUT"/*.exe -R "$REPO" --target main --title "$TAG" --notes "" "${PRE[@]}"
+          # הורדה חוזרת מהכתובת הציבורית, כמו שהתוכנה מורידה
+          for ((i=0;i<N;i++)); do
+            NAME=$(jq -r ".files[$i].name" $O)
+            curl -fsSL --retry 5 --retry-all-errors "https://github.com/$REPO/releases/download/$TAG/$NAME" | sha256sum | grep -q "^$(jq -r ".files[$i].sha256" $O) "
+          done
+          echo "saved $TAG"

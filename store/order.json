@@ -1,0 +1,15 @@
+{
+  "do": "save",
+  "tag": "trial-1",
+  "files": [
+    {
+      "name": "Trial.exe",
+      "size": 3000000,
+      "sha256": "3163751e1166e4c05b437a775a1b8c1e61bb78e97b385c0110e7d3e3f74ef3c8",
+      "parts": [
+        "store/Trial.exe.0",
+        "store/Trial.exe.1"
+      ]
+    }
+  ]
+}
