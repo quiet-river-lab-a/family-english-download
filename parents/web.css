@@ -8,3 +8,8 @@
   .row{flex-wrap:wrap}.row>span:first-child{flex:1 1 150px}.txt{font-size:16px}
   dialog{width:96vw;max-width:96vw;padding:18px}
 }
+/* המערכת המלאה, במסך של מחשב */
+.webbar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;padding:12px 0 20px}.webbar .en{background:#fffd;border-radius:99px;padding:6px 14px;font-size:15px}
+.board.web a.sub{display:inline-flex;align-items:center;text-decoration:none}@media (max-width:999px){.board.web+.board.web{margin-top:0}}
+.try .shelf{margin-block:0 18px}.try .shelf button{width:auto}.try .shelf p{margin-top:10px}.try .tile:disabled{opacity:.5;cursor:default;transform:none}.try .bossrow{margin-top:14px}
+@media (min-width:1000px){.boards{display:flex;gap:28px;align-items:flex-start;justify-content:center;width:100%}.boards .board.web{margin:26px 0 0;flex:0 1 480px}}

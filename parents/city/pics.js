@@ -1,0 +1,2 @@
+// נוצר על ידי tools/city/cut.py: רוחב, גובה, ובמבנים גם הפינה הקרובה
+const CITY_PICS = {"bakery-new": [509, 627, 254, 627], "bakery-ruin": [506, 637, 246, 636], "ben": [384, 760], "carpentry-new": [509, 627, 254, 627], "carpentry-ruin": [506, 637, 246, 636], "gold": [461, 760], "grocery-new": [509, 627, 254, 627], "grocery-ruin": [506, 637, 246, 636], "house-new": [508, 627, 254, 626], "house-ruin": [506, 637, 246, 636]};

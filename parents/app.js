@@ -8,12 +8,13 @@ const call = async (n, ...a) => { const r = await api[n](...a); if (r.error) thr
 const today = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 const pic = n => `<img class="a" alt="" src="${pics(n)}" draggable="false">`;
 const faceOf = k => k.photo ? `<img class="ph" alt="" src="${api.photo ? api.photo(k) : `photo/${k.id}?${k.photo}`}">` : pic(k.fig);
-const itemPic = o => o.img ? `<img class="a" alt="" src="pack/${esc(o.img.pack)}/${esc(o.img.file)}">` : o.pic ? pic(o.pic) : '';
+const mediaOf = m => api.file ? api.file(m.pack, m.file) : `pack/${encodeURIComponent(m.pack)}/${encodeURIComponent(m.file)}`; // api.file, api.voice ו-api.say קיימים רק בדפדפן
+const itemPic = o => o.img ? `<img class="a" alt="" src="${esc(mediaOf(o.img))}">` : o.pic ? pic(o.pic) : '';
 let BASE, me, G, P, stale;
 
 /* ---------- קול ---------- */
 const player = new Audio();
-const urlOf = (t, aud) => aud ? `pack/${encodeURIComponent(aud.pack)}/${encodeURIComponent(aud.file)}` : 'voice?t=' + encodeURIComponent(t);
+const urlOf = (t, aud) => aud ? mediaOf(aud) : api.voice ? api.voice(t) : 'voice?t=' + encodeURIComponent(t);
 const ready = new Map(); // הקול אחרי חיזוק וחידוד, מוכן להשמעה
 function loud(t, aud) {
   const u = urlOf(t, aud), old = ready.get(u); if (old) { ready.delete(u); ready.set(u, old); return old; }
@@ -30,14 +31,15 @@ async function strong(u, rate) {
 }
 let playing = 0;
 async function play(t, aud) { // מחזיר true כשההשמעה הסתיימה, false כשאין קול
-  const n = ++playing; player.pause();
+  const n = ++playing; player.pause(); api.say?.();
   const src = await loud(t, aud); if (n !== playing) return true;
-  return new Promise(yes => {
+  const heard = await new Promise(yes => {
     const end = ok => { if (n === playing) { player.onended = player.onerror = null; } yes(ok); };
     player.onended = () => end(true); player.onerror = () => end(false); player.src = src; player.play().catch(e => end(e.name === 'AbortError'));
   });
+  return heard || n !== playing || !api.say ? heard : api.say(t); // בדפדפן: למה שאין לו הקלטה יש קול של הדפדפן
 }
-const hush = () => { playing++; player.pause(); };
+const hush = () => { playing++; player.pause(); api.say?.(); };
 const warm = q => { if (!me?.sound) return; const t = q.audio || q.say; if (t) loud(t, q.aud); };
 
 /* ---------- כניסה ---------- */
@@ -54,12 +56,12 @@ function showRecovery(r, then) {
   dlg.innerHTML = `<h2>קוד לשעת הצורך</h2><p style="margin-top:8px">אם קוד ההורים יישכח, המספר הזה יאפשר לקבוע קוד חדש. כדאי לרשום אותו עכשיו במקום שמור, כי הוא לא יוצג שוב.</p><div class="code2 sel">${esc(r)}</div><div class="acts"><button class="main" data-a="gotrec">רשמתי</button></div>`; dlg.oncancel = e => e.preventDefault(); act.gotrec = () => { dlg.oncancel = null; dlg.close(); then(); }; dlg.showModal();
 }
 async function login(kids) {
-  hush(); me = G = P = null; kids ??= await call('out'); if (api.web) return gate(); const B = await call('backup');
+  hush(); me = G = P = null; kids ??= await call('out'); if (api.web && !webHouse()) return gate(); const B = await call('backup');
   scrollTo(0, 0); app.innerHTML = `<main class="scene login">${land}<h1>אנגלית למשפחה</h1><p>${kids.length ? 'מי נכנס עכשיו?' : 'עוד אין כאן ילדים. מוסיפים אותם דרך דלת ההורים'}</p>
 <div class="house ${kids.length > 5 ? 'many' : ''}"><svg class="roof" viewBox="0 0 600 120" aria-hidden="true"><path d="M430 14h46v70h-46z" fill="#b93c29"/><path d="M424 6h58v14h-58z" fill="#fff"/><path d="M90 24h420l90 96H0z" fill="#0f5561"/><path d="M372 24h138l90 96H372z" fill="#0a3f49"/><path d="M66 50h468M40 78h520M16 103h568" stroke="#ffffff1f" stroke-width="4"/></svg>
 <div class="wall"><div class="wins">${kids.map(k => `<button class="win" data-a="enter" data-v="${k.id}" data-n="${esc(k.name)}" data-l="${k.locked ? 1 : ''}"><span class="glass">${faceOf(k)}</span><span class="nm">${esc(k.name)}${k.locked ? lock : ''}</span></button>`).join('')}</div>
-<div class="ground"><div class="bush">${bush}</div><button class="door" data-a="door"><i></i>הורים<small id="doornote">כניסה עם קוד</small></button><div class="bush">${bush}</div></div></div></div><div class="path" style="height:34px"></div>${B.old ? '<p class="late">הגיבוי לא התעדכן יותר משבועיים. כדאי שהורה ייכנס להגדרות</p>' : ''}</main>`;
-  seeUpd();
+<div class="ground"><div class="bush">${bush}</div><button class="door" data-a="door"><i></i>הורים<small id="doornote">כניסה עם קוד</small></button><div class="bush">${bush}</div></div></div></div><div class="path" style="height:34px"></div>${B.old ? '<p class="late">הגיבוי לא התעדכן יותר משבועיים. כדאי שהורה ייכנס להגדרות</p>' : ''}${api.web ? webBar() : ''}</main>`;
+  if (api.web) webState(); seeUpd();
 }
 let pin = '', pinDo;
 function askPin(title, note, fn, more = '') {
@@ -83,15 +85,15 @@ function think() { me.an = Learn.analyze(me.log, me.ix); me.cx = { ix: me.ix, an
 
 /* ---------- בית הילד ---------- */
 function home() {
-  flush(); hush(); clearInterval(G?.tick); G = null; if (stale) renew(); think(); const k = me.kid, open = Learn.open(me.cx), hero = Learn.best(me.cx, open, me.log);
+  flush(); hush(); clearInterval(G?.tick); G = null; if (stale) renew(); think(); if (me.trial) return trialHome(); const k = me.kid, open = Learn.open(me.cx), hero = Learn.best(me.cx, open, me.log);
   const tile = (g, big) => { const x = GAMES[g]; return `<button class="tile ${big ? 'hero' : ''} ${DARK[g] ? 'dark' : ''}" style="--c:${COLORS[g]}" data-a="game" data-v="${g}">${big ? `<div><span>בשבילך עכשיו</span><b>${x.n}</b><span>${x.d}</span><br><i class="go" style="font-style:normal">מתחילים</i></div>` : `<b>${x.n}</b><span>${x.d}</span>`}<span class="art" style="padding-inline:0">${sceneSvg(g)}</span></button>`; };
   const boss = [...'rlw'].filter(s => k.skills[s] && me.an.stage[s].ready && (s !== 'l' || me.sound)).map(s => `<button class="tile boss" data-a="boss" data-v="${s}">${pic('trophy')}<div><b>האתגר הגדול ב${SKILLS[s]}</b><span>${me.ix.stages[me.an.stage[s].n - 1].exam[s] ? 'טקסט חדש ועשר שאלות' : 'עשר שאלות'}, ומי שמצליח עובר לשלב הבא</span></div></button>`).join('');
   const later = Object.keys(GAMES).filter(g => !open.includes(g) && k.skills[GAMES[g].s] && (GAMES[g].s !== 'l' || me.sound)).map(g => GAMES[g].n.replace('?', ''));
   const ws = Learn.uniq([...'rlw'].flatMap(s => [...me.an.rec[s].values()]).filter(x => x.ok && x.id[0] === 'w' && me.ix.items.has(x.id)).sort((a, b) => b.at - a.at), x => x.id);
-  scrollTo(0, 0); app.innerHTML = `<main class="scene kid">${land}<div class="wrap"><div class="top"><span class="av">${faceOf(k)}</span><h1>שלום, ${esc(k.name)}</h1><button class="pill ${me.sound ? '' : 'off'}" data-a="sound" aria-pressed="${me.sound}">${me.sound ? 'הקול פועל' : 'משחקים בשקט'}</button><button class="pill" data-a="out">החלפת משתמש</button></div>
+  scrollTo(0, 0); app.innerHTML = `<main class="scene kid">${land}<div class="wrap"><div class="top"><span class="av">${faceOf(k)}</span><h1>שלום, ${esc(k.name)}</h1>${api.web ? '<button class="pill" id="saved" data-a="websync" role="status"></button>' : ''}<button class="pill ${me.sound ? '' : 'off'}" data-a="sound" aria-pressed="${me.sound}">${me.sound ? 'הקול פועל' : 'משחקים בשקט'}</button><button class="pill" data-a="out">החלפת משתמש</button></div>
 ${open.length < 9 ? `<div class="tiles n${Math.min(open.length - 1, 4)}">${boss}${hero ? tile(hero, 1) : ''}${open.filter(g => g !== hero).map(g => tile(g)).join('')}</div>`
     : `<div class="tiles n1">${boss}${tile(hero, 1)}</div>${Object.entries({ r: 'קוראים', l: 'מקשיבים', w: 'כותבים' }).map(([s, n]) => [n, open.filter(g => g !== hero && GAMES[g].s === s)]).filter(x => x[1].length).map(([n, l]) => `<h2 class="kind">${n}</h2><div class="tiles small">${l.map(g => tile(g)).join('')}</div>`).join('')}`}${typeof CityGame !== 'undefined' && k.skills.r ? CityGame.tile() : ''}${later.length ? `<p class="soon">עוד ייפתחו בהמשך הדרך: ${later.join(', ')}</p>` : ''}
-<section class="shelf"><h2>המילים שלי${ws.length ? `, ${ws.length} עד עכשיו` : ''}</h2>${ws.length ? `<ul>${ws.slice(0, 24).map(x => { const i = me.ix.items.get(x.id); return `<li><button data-a="word" data-v="${esc(i.id)}">${itemPic(i) || `<span class="txtw">${esc(i.he)}</span>`}<b class="en">${esc(i.en)}</b></button></li>`; }).join('')}</ul>` : '<p>כל מילה שמצליחים בה תופיע כאן</p>'}</section></div></main>`; 
+<section class="shelf"><h2>המילים שלי${ws.length ? `, ${ws.length} עד עכשיו` : ''}</h2>${ws.length ? `<ul>${ws.slice(0, 24).map(x => { const i = me.ix.items.get(x.id); return `<li><button data-a="word" data-v="${esc(i.id)}">${itemPic(i) || `<span class="txtw">${esc(i.he)}</span>`}<b class="en">${esc(i.en)}</b></button></li>`; }).join('')}</ul>` : '<p>כל מילה שמצליחים בה תופיע כאן</p>'}</section></div></main>`; if (api.web) webState();
 }
 
 /* ---------- סבב ---------- */
@@ -580,7 +582,7 @@ const act = {
   async dorep() { let o; try { o = repOpt(); } catch (e) { return $('#err').textContent = e.message; } if (await call('saveReport', o)) { dlg.close(); toast(api.web ? 'הדוח ירד למכשיר' : 'הדוח נשמר ונפתח'); } },
   async copyrep() { let o; try { o = repOpt(); } catch (e) { return $('#err').textContent = e.message; } await call('copyReport', o); dlg.close(); toast('הנתונים הועתקו, ואפשר להדביק אותם בכלי'); }
 };
-if (typeof CityGame !== 'undefined') Object.assign(act, CityGame.acts); // משחק העיר לא נמצא בדף ההורים
+if (typeof CityGame !== 'undefined') Object.assign(act, CityGame.acts); // משחק העיר לא נמצא בדוגמה של דף ההורים
 const change = {
   skill: (v, b) => edit(P.cur, { skill: v, on: b.checked }), assign: (v, b) => edit(b.dataset.k, { pack: v, assigned: b.checked }), folder: async (v, b) => { await call('editItem', v, { folder: b.value }); await parent(1); toast('נשמר'); },
   async haspw(v, b) { const id = P.cur; if (!b.checked) return edit(id, { code: null }); b.checked = false; await edit(id, { code: await twice('סיסמה לילד') }); toast('הסיסמה נשמרה'); }
