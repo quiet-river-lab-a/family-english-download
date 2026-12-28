@@ -64,7 +64,7 @@ async function enter(id, code) {
 }
 // ההורה שינה משהו ממכשיר אחר בזמן שהילד בפנים. נטען במסך הבית, לא באמצע משחק
 function renew() { stale = 0; const m = me; call('mine').then(r => { if (me !== m || G) return stale = 1; Object.assign(me, r, { ix: Learn.index(BASE, r.packs) }); home(); }).catch(() => {}); }
-function think() { me.an = Learn.analyze(me.log, me.ix); me.cx = { ix: me.ix, an: me.an, kid: me.kid, today: today(), sound: me.sound, usedEx: me.cx?.usedEx }; }
+function think() { me.an = Learn.analyze(me.log, me.ix); me.cx = { ix: me.ix, an: me.an, kid: me.kid, today: today(), sound: me.sound, usedEx: me.cx?.usedEx, bins: me.cx?.bins }; }
 
 /* ---------- בית הילד ---------- */
 function home() {
@@ -74,7 +74,8 @@ function home() {
   const later = Object.keys(GAMES).filter(g => !open.includes(g) && k.skills[GAMES[g].s] && (GAMES[g].s !== 'l' || me.sound)).map(g => GAMES[g].n.replace('?', ''));
   const ws = Learn.uniq([...'rlw'].flatMap(s => [...me.an.rec[s].values()]).filter(x => x.ok && x.id[0] === 'w' && me.ix.items.has(x.id)).sort((a, b) => b.at - a.at), x => x.id);
   scrollTo(0, 0); app.innerHTML = `<main class="scene kid">${land}<div class="wrap"><div class="top"><span class="av">${faceOf(k)}</span><h1>שלום, ${esc(k.name)}</h1><button class="pill ${me.sound ? '' : 'off'}" data-a="sound" aria-pressed="${me.sound}">${me.sound ? 'הקול פועל' : 'משחקים בשקט'}</button><button class="pill" data-a="out">החלפת משתמש</button></div>
-<div class="tiles n${Math.min(open.length - 1, 4)}">${boss}${hero ? tile(hero, 1) : ''}${open.filter(g => g !== hero).map(g => tile(g)).join('')}</div>${later.length ? `<p class="soon">עוד ייפתחו בהמשך הדרך: ${later.join(', ')}</p>` : ''}
+${open.length < 9 ? `<div class="tiles n${Math.min(open.length - 1, 4)}">${boss}${hero ? tile(hero, 1) : ''}${open.filter(g => g !== hero).map(g => tile(g)).join('')}</div>`
+    : `<div class="tiles n1">${boss}${tile(hero, 1)}</div>${Object.entries({ r: 'קוראים', l: 'מקשיבים', w: 'כותבים' }).map(([s, n]) => [n, open.filter(g => g !== hero && GAMES[g].s === s)]).filter(x => x[1].length).map(([n, l]) => `<h2 class="kind">${n}</h2><div class="tiles small">${l.map(g => tile(g)).join('')}</div>`).join('')}`}${later.length ? `<p class="soon">עוד ייפתחו בהמשך הדרך: ${later.join(', ')}</p>` : ''}
 <section class="shelf"><h2>המילים שלי${ws.length ? `, ${ws.length} עד עכשיו` : ''}</h2>${ws.length ? `<ul>${ws.slice(0, 24).map(x => { const i = me.ix.items.get(x.id); return `<li><button data-a="word" data-v="${esc(i.id)}">${itemPic(i) || `<span class="txtw">${esc(i.he)}</span>`}<b class="en">${esc(i.en)}</b></button></li>`; }).join('')}</ul>` : '<p>כל מילה שמצליחים בה תופיע כאן</p>'}</section></div></main>`; 
 }
 
@@ -91,9 +92,10 @@ const note = (k, i) => { const e = { r: G.r, k, g: G.g, i }; me.log.push({ ...e,
 function flush() { if (G?.q && !G.done && G.x?.length && G.g !== 'pairs') { G.done = 1; write(G.q, false, G.x, G.help); } }
 function start(g) {
   hush(); clearInterval(G?.tick); think(); G = { g, r: rid(), i: 0, good: 0, total: 0, won: [], met: new Set() };
-  if (g === 'pairs') return pairs(); if (g === 'race') return race();
+  if (g === 'pairs') return pairs(); if (g === 'race') return race(); if (g === 'mem') return mem(); if (g === 'cross') return crossword();
+  if (g === 'sort') { const z = Learn.sorts(me.cx); if (!z) return home(); me.cx.bins = z.bins; G.bins = Object.fromEntries(z.bins.map(b => [b.id, []])); G.items = z.items; return next(); }
   if (g === 'story' || g === 'tale') return story(Learn.talesFor(me.cx, g)[0]);
-  G.items = Learn.pick(me.cx, g); if (g === 'sent') G.items = G.items.slice(0, 6); if (!G.items.length) return home(); next();
+  G.items = Learn.round(me.cx, g); if (!G.items.length) return home(); next();
 }
 function boss(s) { hush(); think(); G = { g: 'boss', s, r: rid(), i: 0, good: 0, total: 0, won: [], met: new Set(), fixed: Learn.final(me.cx, s) }; const t = G.fixed[0]?.tale; if (!t) return next(); G.tale = t; G.src = t.src; read(t, s === 'r'); }
 const count = () => (G.items || G.fixed).length;
@@ -108,7 +110,7 @@ function next() {
   else {
     const it = G.items[G.i], s = GAMES[G.g].s, st = me.an.stage, x = me.an.rec[s].get(it.id), seen = 'rwl'.split('').some(z => me.an.rec[z].has(it.id));
     const probing = srcOf(it.id) === 'base' && me.an.probe(s, it.stage) === 'open';
-    if (it.kind !== 'sent' && it.kind !== 'quest' && !G.met.has(it.id) && (!seen && !me.an.met.has(it.id) && !probing || x && !x.done && x.bad >= 3 && !x.lastOk || it.kind === 'rule' && !me.an.met.has(it.id))) return meet(it);
+    if (it.kind !== 'sent' && it.kind !== 'quest' && !G.met.has(it.id) && !['sort', 'type', 'fix'].includes(G.g) && (!seen && !me.an.met.has(it.id) && !probing || x && !x.done && x.bad >= 3 && !x.lastOk || it.kind === 'rule' && !me.an.met.has(it.id))) return meet(it);
     q = it.tale ? it : Learn.ask(me.cx, it, G.g);
   }
   show(q); const n = (G.fixed || G.items)[G.i + 1]; if (n && G.fixed) { if (!n.tale) warm(n); } else if (n && me.sound && (n.kind === 'word')) fetch(urlOf(n.en, n.aud)).catch(() => {});
@@ -125,14 +127,17 @@ function meet(it) { // היכרות עם פריט חדש, או מבט נוסף �
 const examEar = q => G.fixed && G.s === 'l' && q.tale; // באתגר השמיעה שומעים שוב, אבל לא רואים את הטקסט
 const gapFill = (t, on) => { const m = /^([^\[]*)\[([^\]]+)\](.*)$/s.exec(t); return m ? `${esc(m[1])}${on ? `<b>${esc(m[2])}</b>` : '<i id="hole">&nbsp;</i>'}${esc(m[3])}` : esc(t); };
 function show(q) {
-  Object.assign(G, { q, x: [], done: 0, help: 0, pos: 0, t0: Date.now() }); let h = q.title ? `<h2>${esc(q.title)}</h2>` : '';
-  const P1 = itemPic(q); if (P1) h += `<div class="pic">${P1}</div>`;
+  Object.assign(G, { q, x: [], done: 0, help: 0, pos: 0, found: 0, miss: 0, wait: 0, t0: Date.now() }); let h = q.title ? `<h2>${esc(q.title)}</h2>` : '';
+  const cap = q.he2 && !(q.type === 'choice' && q.opts[0].he) ? `<p class="cap">${esc(q.he2)}</p>` : '', P1 = itemPic(q); if (P1) h += `<div class="pic">${P1}</div>`;
   if (q.audio) h += `<button class="ear" data-a="ear" aria-label="להשמיע שוב">${spk}</button><p id="txt"></p>`;
   if (q.big) h += `<div class="bigen">${esc(q.big)}</div>`; if (q.bigHe) h += `<div class="bigen" style="direction:rtl;font-size:52px">${esc(q.bigHe)}</div>`;
+  if (q.line) h += `<p class="gapline">${esc(q.line)}</p>`;
+  if (q.type === 'spot') h += `<div class="spot">${q.toks.map((k, i) => `<button data-a="spot" data-v="${i}">${esc(k.v)}</button>`).join('')}</div>${cap}<div id="fixes"></div>`;
+  if (q.type === 'type') h += `${cap}<div class="slots abc">${q.tokens.map(() => '<i></i>').join('')}</div>${keys}`;
   if (q.gap) h += `<p class="gapline">${gapFill(q.gap)}</p>`; if (q.gapWord !== undefined) h += `<p class="gapline w">${esc(q.gapWord).replace('\u0000', '<i id="hole">&nbsp;</i>')}</p>`;
   if (q.ask) h += `<p class="q">${esc(q.ask)}</p><p id="help"><button class="sub" data-a="help" style="margin-top:8px">עזרה בעברית</button></p>`;
-  if (q.he2 && !(q.type === 'choice' && q.opts[0].he)) h += `<p class="cap">${esc(q.he2)}</p>`;
-  if (q.type === 'choice') h += `<div class="opts ${q.wide ? 'wide' : ''}">${q.opts.map((o, i) => `<button class="opt ${o.he && !o.en ? 'he' : ''}" data-a="pick" data-v="${i}">${itemPic(o)}${o.en ? `<span>${esc(o.en)}</span>` : ''}${o.he ? `<small>${esc(o.he)}</small>` : ''}</button>`).join('')}</div>`;
+  if (!['spot', 'type'].includes(q.type)) h += cap;
+  if (q.type === 'choice') h += `<div class="opts ${q.wide ? 'wide' : ''} ${q.bins ? 'bins' : ''} ${q.sky ? 'sky' : ''}">${q.opts.map((o, i) => `<button class="opt ${o.he && !o.en ? 'he' : ''}" data-a="pick" data-v="${i}">${itemPic(o)}${o.en ? `<span>${esc(o.en)}</span>` : ''}${o.he ? `<small>${esc(o.he)}</small>` : ''}${q.bins ? `<span class="in">${G.bins[o.v].map(w => `<b>${esc(w)}</b>`).join('')}</span>` : ''}</button>`).join('')}</div>`;
   if (q.type === 'build') h += `<div class="slots">${q.tokens.map(() => '<i></i>').join('')}</div><div class="chips">${q.chips.map(t => `<button class="${q.sep ? 't' : ''}" data-a="tok" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
   if (q.type === 'order') h += `<div class="list">${Learn.mix(q.tokens.map((t, i) => [t, i])).map(([t, i]) => `<button class="opt" data-a="ord" data-v="${i}">${esc(t)}</button>`).join('')}</div>`;
   h += say; if (q.rule) h += '<button class="sub" data-a="rule">תזכורת לכלל</button>'; if (examEar(q)) h += '<p id="txt"></p><button class="sub" data-a="tell">לשמוע שוב</button>'; else if (G.tale && (!G.fixed || q.tale)) h += `<p class="tale" id="back" hidden></p><button class="sub" data-a="back">${G.fixed ? 'לחזור לטקסט' : 'להציץ בסיפור'}</button>`;
@@ -143,8 +148,8 @@ async function ear() { const q = G.q; if (!q?.audio) return; if (!await play(q.a
 const good = ['נכון מאוד', 'יפה, הצלחת', 'בדיוק ככה', 'מצוין'];
 async function won() {
   const g = G, q = G.q; G.done = 1; if (!G.mute) write(q, !G.x.length, G.x, G.help); G.mute = 0;
-  $('.say').textContent = G.x.length && q.why ? q.why : good[Math.random() * 4 | 0]; const h = $('#hole'); if (h) h.textContent = q.ans;
-  const wait = new Promise(y => setTimeout(y, G.g === 'race' ? 400 : G.x.length && q.why ? 2600 : 950));
+  if (q.bins) G.bins[q.ans].push(q.en); $('.say').textContent = G.x.length && q.why ? q.why : good[Math.random() * 4 | 0] + (q.after ? '. ' + q.after : ''); const h = $('#hole'); if (h) h.textContent = q.ans;
+  const wait = new Promise(y => setTimeout(y, G.g === 'race' ? 400 : G.x.length && q.why ? 2600 : q.after && q.type === 'build' ? 2000 : q.type === 'spot' ? 1700 : 950));
   if (me.sound && q.say) await Promise.race([play(q.say, q.aud), new Promise(y => setTimeout(y, 5000))]); await wait;
   if (G === g && G.q === q) { G.i++; next(); }
 }
@@ -159,11 +164,82 @@ function tok(b) {
   const q = G.q; if (!q || G.done || b.classList.contains('used')) return; const v = b.dataset.v;
   if (v === q.tokens[G.pos]) { const i = $('.slots').children[G.pos++]; i.textContent = v; i.className = 'f'; b.classList.add('used'); $$('.hint').forEach(z => z.classList.remove('hint')); G.miss = 0; if (G.pos === q.tokens.length) won(); return; }
   b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); G.x.push(q.tokens.slice(0, G.pos).join(q.sep) + q.sep + v); G.miss = (G.miss || 0) + 1;
+  if (q.audio && G.miss === 2) ear();
   $('.say').textContent = q.sep ? 'זאת לא המילה הבאה, אפשר לנסות אחרת' : 'זאת לא האות הבאה, אפשר לנסות אחרת'; if (G.miss > 2) $$('.chips button:not(.used)').find(z => z.dataset.v === q.tokens[G.pos])?.classList.add('hint');
 }
 function ord(b) {
   const q = G.q; if (!q || G.done || b.classList.contains('good')) return; if (q.tokens[+b.dataset.v] === q.tokens[G.pos]) { b.classList.add('good'); b.dataset.n = ++G.pos + '. '; if (G.pos === q.tokens.length) won(); return; }
   b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); G.x.push(`${G.pos + 1}: ${q.tokens[+b.dataset.v]}`); $('.say').textContent = 'זה קרה מאוחר יותר, מה קרה לפני כן?';
+}
+
+/* ---------- בלש הטעויות ---------- */
+function spot(i, b) {
+  const q = G.q; if (!q || G.done || G.found) return; if (!q.toks[i].b) { if (!b.classList.contains('no')) { b.classList.add('no'); G.x.push(q.toks[i].v); } G.miss = (G.miss || 0) + 1; $('.say').textContent = 'המילה הזאת בסדר, הטעות במקום אחר'; if (G.miss > 2) $$('.spot button').forEach((z, k) => q.toks[k].b && z.classList.add('hint')); return; }
+  G.found = 1; $$('.spot button').forEach((z, k) => { z.classList.remove('hint'); if (q.toks[k].b) z.classList.add('bad'); }); $('.say').textContent = '';
+  $('#fixes').innerHTML = `<p class="cap">מצאת. מה צריך להיות שם?</p><div class="opts">${q.opts.map((o, k) => `<button class="opt" data-a="mend" data-v="${k}"><span>${esc(o.en)}</span></button>`).join('')}</div>`;
+}
+function mend(i, b) {
+  const q = G.q; if (!q || G.done || b.classList.contains('miss')) return; if (q.opts[i].v !== q.ans) { b.classList.add('miss', 'shake'); G.x.push(q.opts[i].v); $('.say').textContent = 'עוד לא, אפשר לנסות שוב'; return; }
+  b.classList.add('good'); $('.spot').innerHTML = `<p class="gapline">${gapFillIn(q)}</p>`; won();
+}
+const gapFillIn = q => { const i = q.right.indexOf(q.ans, q.en.indexOf(q.bad) === -1 ? 0 : Math.min(q.en.indexOf(q.bad), q.right.length)); return i < 0 ? esc(q.right) : esc(q.right.slice(0, i)) + '<b>' + esc(q.ans) + '</b>' + esc(q.right.slice(i + q.ans.length)); };
+
+/* ---------- כתיבה: מקלדת, מילה מהזיכרון ותשבץ ---------- */
+const keys = `<div class="keys">${['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].map(r => `<div>${[...r].map(c => `<button data-a="abc" data-v="${c}">${c}</button>`).join('')}${r[0] === 'z' ? '<button data-a="abc" data-v="back" aria-label="מחיקה">⌫</button>' : ''}</div>`).join('')}</div>`;
+// אות לפי המקש עצמו, כדי שיעבוד גם כשהמקלדת על עברית
+const letterOf = e => /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : /^Key[A-Z]$/.test(e.code) ? e.code[3].toLowerCase() : e.key === 'Backspace' ? 'back' : '';
+function abc(c) {
+  if (G?.grid) return ink(c); const q = G?.q; if (q?.type !== 'type' || G.done || G.wait) return; const S = $$('.slots i'), empty = S.findIndex(i => !i.textContent);
+  if (c === 'back') { const i = S.findLastIndex(z => z.textContent && !z.classList.contains('f')); if (i >= 0) S[i].textContent = ''; return; }
+  if (empty < 0) return; S[empty].textContent = c; if (S.some(i => !i.textContent)) return;
+  const bad = S.filter((i, k) => i.textContent.toLowerCase() !== q.tokens[k].toLowerCase()); if (!bad.length) { S.forEach((i, k) => { i.textContent = q.tokens[k]; i.className = 'f'; }); return won(); }
+  G.x.push(S.map(i => i.textContent).join('')); G.miss = (G.miss || 0) + 1; G.wait = 1; const g = G; $('.slots').classList.add('shake'); $('.say').textContent = 'האותיות הירוקות במקום, ואפשר להשלים את השאר';
+  S.forEach(i => { if (bad.includes(i)) i.classList.add('no'); else i.className = 'f'; });
+  setTimeout(() => { if (G !== g || G.q !== q) return; G.wait = 0; $('.slots').classList.remove('shake'); bad.forEach(i => { i.textContent = ''; i.classList.remove('no'); }); if (G.miss > 1) { const k = S.indexOf(bad[0]); bad[0].textContent = q.tokens[k].toLowerCase(); bad[0].className = 'f'; if (bad.length === 1) { S.forEach((i, z) => i.textContent = q.tokens[z]); won(); } } }, 900);
+}
+function crossword() {
+  const c = Learn.cross(me.cx); if (!c) { G.g = 'type'; G.items = Learn.round(me.cx, 'type'); return G.items.length ? next() : home(); }
+  G.grid = c; G.t0 = Date.now(); const own = {}; c.list.forEach((p, k) => { p.x0 = []; [...p.w].forEach((l, i) => { const id = p.d ? p.x + ',' + (p.y + i) : p.x + i + ',' + p.y; (own[id] ??= { l, in: [] }).in.push(k); (p.cells ??= []).push(id); }); }); G.own = own;
+  const nums = {}; c.list.forEach(p => nums[p.x + ',' + p.y] = p.n), cell = [];
+  for (let y = 0; y < c.h; y++) for (let x = 0; x < c.w; x++) { const id = x + ',' + y; cell.push(own[id] ? `<button data-a="cell" data-v="${id}" aria-label="משבצת">${nums[id] ? `<small>${nums[id]}</small>` : ''}<b></b></button>` : '<i></i>'); }
+  shell(`<h2>ממלאים את התשבץ</h2><div class="cross"><div class="cells" style="--w:${c.w}">${cell.join('')}</div><div class="clues">${c.list.map((p, k) => `<button data-a="clue" data-v="${k}"><em>${p.n}</em>${itemPic(p.it)}<span>${esc(p.it.he)}<small>${p.d ? 'למטה' : 'לרוחב'}, ${p.w.length} אותיות</small></span></button>`).join('')}</div></div>${say}${keys}`); clue(0);
+}
+const cellOf = id => $(`.cells [data-v="${id}"]`), inkOf = id => cellOf(id).lastChild.textContent;
+function clue(k, at) {
+  const p = G.grid.list[k]; if (p.ok) return; G.cur = k; G.at = at ?? Math.max(0, p.cells.findIndex(i => !inkOf(i)));
+  $$('.clues button').forEach((b, i) => b.classList.toggle('on', i === k)); $$('.cells button').forEach(b => { b.classList.toggle('on', p.cells.includes(b.dataset.v)); b.classList.toggle('at', b.dataset.v === p.cells[G.at]); });
+}
+function cell(id) { const o = G.own[id].in.filter(k => !G.grid.list[k].ok); if (!o.length) return; const k = o.includes(G.cur) && !(o.length > 1 && G.grid.list[G.cur].cells[G.at] === id) ? G.cur : o.find(z => z !== G.cur) ?? o[0]; clue(k, G.grid.list[k].cells.indexOf(id)); }
+function ink(c) {
+  const L0 = G.grid.list, p = L0[G.cur]; if (!p || p.ok || G.wait) return; const fixed = i => cellOf(i).classList.contains('good');
+  if (c === 'back') { let i = G.at; if (!inkOf(p.cells[i]) || fixed(p.cells[i])) do i--; while (i >= 0 && fixed(p.cells[i])); if (i >= 0) { cellOf(p.cells[i]).lastChild.textContent = ''; clue(G.cur, i); } return; }
+  if (fixed(p.cells[G.at])) { const n = p.cells.findIndex((i, k) => k > G.at && !fixed(i)); if (n < 0) return; G.at = n; }
+  cellOf(p.cells[G.at]).lastChild.textContent = c; const next = p.cells.findIndex((i, k) => k > G.at && !inkOf(i)), any = p.cells.findIndex(i => !inkOf(i)); if (next >= 0 || any >= 0) { check(p); return clue(G.cur, next >= 0 ? next : any); }
+  check(p);
+}
+function check(now) { // בודקים כל מילה שהתמלאה. גם מילה חוצה יכולה להתמלא מאותה אות
+  const all = G.grid.list; for (const p of all) {
+    if (p.ok || p.cells.some(i => !inkOf(i))) continue; const w = p.cells.map(inkOf).join('');
+    if (w !== p.w) { if (p !== now) continue; p.x0.push(w); G.wait = 1; const g = G, bad = p.cells.filter((i, k) => inkOf(i) !== p.w[k]); bad.forEach(i => cellOf(i).classList.add('no', 'shake')); $('.say').textContent = 'יש כאן אות שלא במקום';
+      setTimeout(() => { if (G !== g) return; G.wait = 0; bad.forEach(i => { cellOf(i).classList.remove('no', 'shake'); cellOf(i).lastChild.textContent = ''; }); if (p.x0.length > 1) { const i = bad[0]; cellOf(i).lastChild.textContent = p.w[p.cells.indexOf(i)]; cellOf(i).classList.add('good'); } if (p.cells.every(inkOf)) check(p); else clue(all.indexOf(p)); }, 900); continue; }
+    p.ok = 1; p.cells.forEach(i => cellOf(i).classList.add('good')); $$('.clues button')[all.indexOf(p)].classList.add('done'); write({ g: 'cross', s: 'w', id: p.id, it: p.it, en: p.en, ans: p.en }, !p.x0.length, p.x0); G.t0 = Date.now(); $('.say').textContent = good[Math.random() * 4 | 0]; if (me.sound) play(p.en, p.it.aud);
+  }
+  if (all.every(p => p.ok)) { const g = G; $$('.cells .on, .cells .at').forEach(b => b.classList.remove('on', 'at')); $('.say').textContent = 'התשבץ מלא'; return setTimeout(() => { if (G === g) end(); }, 1500); }
+  if (all[G.cur].ok) clue(all.findIndex(p => !p.ok));
+}
+
+/* ---------- קלפי זיכרון ---------- */
+// מציאת זוג תלויה גם בזיכרון של המקום, ולכן היא לא נרשמת כתשובה נכונה או שגויה
+function mem() {
+  const l = Learn.cards(me.cx); if (!l) return home(); G.moves = 0; G.up = []; G.left = l.length; G.pairs = l.length;
+  G.cards = Learn.mix(l.flatMap(p => [{ p, t: `<span>${esc(p.en)}</span>` }, { p, t: itemPic(p.other) || (p.other.en ? `<span>${esc(p.other.en)}</span>` : `<small>${esc(p.other.he)}</small>`) }]));
+  shell(`<h2>הופכים שני קלפים, ומחפשים זוג</h2><div class="mem">${G.cards.map((c, i) => `<button data-a="flip" data-v="${i}" aria-label="קלף סגור"></button>`).join('')}</div>${say}`);
+}
+function flip(i, b) {
+  if (G.up.length === 2 || b.classList.contains('up')) return; const c = G.cards[i], g = G; b.classList.add('up'); b.innerHTML = c.t; b.removeAttribute('aria-label'); G.up.push([c, b]); if (G.up.length < 2) return;
+  G.moves++; const [[x, bx], [y, by]] = G.up;
+  if (x.p === y.p) { [bx, by].forEach(z => z.classList.add('got')); G.up = []; note('mem', x.p.id); $('.say').innerHTML = en(x.p.en) + (x.p.it.kind === 'word' ? ' ' + esc(x.p.it.he) : ''); if (me.sound && x.p.it.kind === 'word') play(x.p.en, x.p.it.aud); if (!--G.left) setTimeout(() => { if (G === g) end(); }, 1600); return; }
+  setTimeout(() => { if (G !== g) return; G.up.forEach(([, z]) => { z.classList.remove('up'); z.innerHTML = ''; z.setAttribute('aria-label', 'קלף סגור'); }); G.up = []; }, 1100);
 }
 
 /* ---------- סיפור ---------- */
@@ -204,7 +280,7 @@ function raceNext() { if (Date.now() > G.until) { clearInterval(G.tick); return 
 /* ---------- סוף סבב ---------- */
 function end() {
   clearInterval(G.tick); G.q = null; const b = G.fixed, pass = b && G.good / b.length >= me.ix.stages[(b[0].it.stage || 1) - 1].pass, w = Learn.uniq(G.won.filter(i => i && (i.kind === 'word' || i.kind === 'sound')), i => i.id);
-  shell(`<div class="pic">${b ? pic(pass ? 'trophy' : me.kid.fig) : faceOf(me.kid)}</div><h1>${b ? (pass ? (b[0].it.stage === me.ix.stages.length ? 'סיימת את כל המסלול!' : 'עברת לשלב הבא!') : 'כמעט, ועוד קצת תרגול') : 'סיימנו!'}</h1><p style="margin:10px 0 6px;font-size:20px">${G.total ? `בניסיון הראשון הצלחת ב־${G.good} מתוך ${G.total}` : 'אפשר לנסות שוב מתי שרוצים'}</p>${w.length ? `<p>מעכשיו זה שלך: ${w.map(i => en(i.en)).join(' ')}</p>` : ''}<div class="acts" style="justify-content:center;margin:18px 0 0"><button class="main" data-a="home">למסך הבית</button>${b ? '' : `<button class="sub" data-a="game" data-v="${G.g}">עוד סיבוב</button>`}</div>`, ' ');
+  shell(`<div class="pic">${b ? pic(pass ? 'trophy' : me.kid.fig) : faceOf(me.kid)}</div><h1>${b ? (pass ? (b[0].it.stage === me.ix.stages.length ? 'סיימת את כל המסלול!' : 'עברת לשלב הבא!') : 'כמעט, ועוד קצת תרגול') : 'סיימנו!'}</h1><p style="margin:10px 0 6px;font-size:20px">${G.g === 'mem' ? `מצאת ${G.pairs} זוגות ב־${G.moves} ניסיונות` : G.total ? `בניסיון הראשון הצלחת ב־${G.good} מתוך ${G.total}` : 'אפשר לנסות שוב מתי שרוצים'}</p>${w.length ? `<p>מעכשיו זה שלך: ${w.map(i => en(i.en)).join(' ')}</p>` : ''}<div class="acts" style="justify-content:center;margin:18px 0 0"><button class="main" data-a="home">למסך הבית</button>${b ? '' : `<button class="sub" data-a="game" data-v="${G.g}">עוד סיבוב</button>`}</div>`, ' ');
 }
 
 /* ---------- הורים ---------- */
@@ -375,6 +451,7 @@ const act = {
   unlink: () => sure('לנתק את הגיבוי?', 'שום דבר לא נמחק, לא במחשב ולא בגוגל. דברים חדשים לא יגובו עד שתתחברו שוב.', 'ניתוק', async () => { await call('backupOff'); await parent(1); }),
   sound() { me.sound = !me.sound; try { localStorage['sound-' + me.kid.id] = me.sound ? '1' : '0'; } catch { /* נשמר רק עד היציאה */ } hush(); home(); },
   game: start, boss, pick: (v, b) => pick(+v, b), tok: (v, b) => tok(b), ord: (v, b) => ord(b), pair, ear, go: () => { hush(); next(); }, hearit: () => G.hear(), tell,
+  spot: (v, b) => spot(+v, b), mend: (v, b) => mend(+v, b), abc, clue: v => clue(+v), cell, flip: (v, b) => flip(+v, b),
   next: () => { hush(); G.i = 0; next(); }, line: v => line(+v), hint: () => { G.help = 1; play(G.q.audioHint, G.q.it?.kind === 'word' ? G.q.aud : null); },
   help() { G.help = 1; $('#help').textContent = G.q.askHe; $$('.opt').forEach((b, i) => { const t = G.q.opts?.[i]?.tip || (G.q.hes && G.q.hes[+b.dataset.v]); if (t && !b.querySelector('small')) b.insertAdjacentHTML('beforeend', `<small>${esc(t)}</small>`); }); },
   back() { const e = $('#back'); if (e.hidden) peek(); else e.hidden = true; }, rule() { G.help = 1; const r = G.q.rule; box(`<h2>${esc(r.he)}</h2><div class="explain">${esc(r.explain)}</div><div class="acts"><button class="main" data-a="close">חזרה לשאלה</button></div>`); },
@@ -428,7 +505,8 @@ document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
   if (dlg.open) { if ($('.pins')) { if (/^\d$/.test(e.key)) press(e.key); if (e.key === 'Backspace') press('x'); } else if (e.key === 'Enter' && e.target.id === 'kidname') { e.preventDefault(); run(act.dokid); } return; }
   if (e.key === 'Enter' && e.target.id === 'c2') return run(act.dosetup); if (typing || !G) return;
-  if (G.q?.type === 'build' && !G.q.sep && e.key.length === 1) { const c = $$('.chips button:not(.used)').find(b => b.dataset.v.toLowerCase() === e.key.toLowerCase()); if (c) tok(c); return; }
+  const z = letterOf(e); if (z && (G.grid || G.q?.type === 'type')) { if (z === 'back') e.preventDefault(); return abc(z); }
+  if (G.q?.type === 'build' && !G.q.sep && z) { const c = $$('.chips button:not(.used)').find(b => b.dataset.v.toLowerCase() === z); if (c) tok(c); return; }
   if (G.q?.type === 'choice' && /^[1-4]$/.test(e.key)) $$('.opts .opt')[+e.key - 1]?.click();
   if (e.key === ' ' && G.q?.audio && e.target.tagName !== 'BUTTON') { e.preventDefault(); ear(); }
 });

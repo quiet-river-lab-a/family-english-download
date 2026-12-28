@@ -7,13 +7,22 @@
     race: { s: 'r', n: 'מרוץ המילים', d: 'דקה אחת, כמה שיותר' },
     pairs: { s: 'r', n: 'זוגות', d: 'מחברים כל מילה לבן הזוג שלה' },
     gap: { s: 'r', n: 'המילה החסרה', d: 'משלימים את המשפט' },
+    mem: { s: 'r', n: 'קלפי זיכרון', d: 'הופכים קלפים ומוצאים זוגות', plus: 1 },
+    sort: { s: 'r', n: 'כל מילה לסל שלה', d: 'ממיינים מילים לפי נושא', plus: 1 },
+    mean: { s: 'r', n: 'מה כתוב כאן?', d: 'קוראים משפט ומבינים אותו', plus: 1 },
+    fix: { s: 'r', n: 'בלש הטעויות', d: 'מוצאים מה לא בסדר במשפט', plus: 1 },
     hear: { s: 'l', n: 'מה שמעתי?', d: 'מקשיבים ובוחרים ציור' },
+    pop: { s: 'l', n: 'בלונים', d: 'שומעים מילה ומפוצצים', plus: 1, as: 'hear' },
     dict: { s: 'l', n: 'אוזן חדה', d: 'מילים שנשמעות דומה' },
     tale: { s: 'l', n: 'סיפור באוזניות', d: 'מקשיבים לסיפור ועונים' },
+    echo: { s: 'l', n: 'משפט באוזן', d: 'שומעים משפט ובונים אותו', plus: 1 },
     spell: { s: 'w', n: 'בונים מילה', d: 'אות אחר אות' },
     miss: { s: 'w', n: 'האות שברחה', d: 'מחזירים אותה למקום' },
-    sent: { s: 'w', n: 'רכבת המילים', d: 'מסדרים משפט' }
+    sent: { s: 'w', n: 'רכבת המילים', d: 'מסדרים משפט' },
+    type: { s: 'w', n: 'כותבים מהזיכרון', d: 'מילה שלמה, בלי אותיות מוכנות', plus: 1, hard: 1 },
+    cross: { s: 'w', n: 'תשבץ', d: 'מילים שמצטלבות', plus: 1, hard: 1, as: 'type' }
   };
+  // plus: משחק שמוסיף תרגול, בלי להוסיף דרישה למה שנחשב נרכש. hard: טעות מקרבת את החזרה הבאה, ולא מבטלת מה שנרכש. as: אותו סוג משימה כמו משחק אחר
   const SKILLS = { r: 'קריאה', w: 'כתיבה', l: 'שמיעה' };
   // ספים של תוכנית הלימוד הבסיסית. נקודת פתיחה, לכיוון לפי נתונים אמיתיים
   const T = { days: 3, games: 2, backDays: 2, softDays: 2, ruleLast: 20, ruleMin: 12, ruleOk: .8, probe: 10, probeOk: 9, gaps: [1, 3, 7, 16, 35, 60], perDay: 20, round: 8, active: 14 };
@@ -87,6 +96,7 @@
       s.grammar.forEach(g => st.rules.push(add('base', { id: 'r:base/' + g.id, kind: 'rule', en: g.title_en, he: g.title_he, explain: g.explain_he, list: g.exercises, stage: s.n })));
       stages.push(st); s.stories.forEach(t => tale('base', t.id, t, s.n));
     }
+    for (const t of base.topics || []) { const w = new Set(t.words.split(' ')); items.forEach(i => { if (i.kind === 'word' && w.has(i.en) && i.id.endsWith('|' + (t.type || 'noun'))) i.topic = t.id; }); }
     const kwPic = new Map(); items.forEach(i => { if (i.kind === 'word' && !kwPic.has(norm(i.en))) kwPic.set(norm(i.en), i); });
     for (const p of packs || []) {
       const src = p.pack_id; sources[src] = { id: src, title: p.title_he, items: [], tales: [] };
@@ -101,7 +111,7 @@
       (p.grammar || []).forEach((g, i) => (g.exercises || []).length && add(src, { id: `r:${src}/${i}`, kind: 'rule', en: g.title_en || '', he: g.title_he, explain: g.explain_he, list: g.exercises }));
       tale(src, 'text', p);
     }
-    return { items, stages, sources, word: en => kwPic.get(norm(en)) };
+    return { items, stages, sources, topics: base.topics || [], word: en => kwPic.get(norm(en)) };
   }
 
   /* ---- ניתוח היומן ---- */
@@ -117,18 +127,19 @@
       if (e.f) { const f = (finals[e.s + e.st] ??= {}); const g = (f[e.r] ??= { ok: 0, n: 0, of: e.f }); g.n++; if (e.ok) g.ok++; continue; }
       const m = rec[e.s]; let x = m.get(e.i); const z = recent.get(e.i) || []; z.push(e.ok); recent.set(e.i, z.slice(-5));
       if (!x) m.set(e.i, x = { id: e.i, n: 0, ok: 0, bad: 0, days: new Set(), games: new Set(), last20: [], conf: {}, level: 0 });
-      if (e.st && e.src === 'base') { const p = (probes[e.s + e.st] ??= { seen: new Set(), ok: 0, bad: 0 }); if (!p.seen.has(e.i) && p.seen.size < T.probe * probeOf(e.st)) { p.seen.add(e.i); e.ok ? p.ok++ : p.bad++; } }
+      if (e.st && e.src === 'base' && !(e.i[0] === 's' && e.s !== 'w')) { const p = (probes[e.s + e.st] ??= { seen: new Set(), ok: 0, bad: 0 }); if (!p.seen.has(e.i) && p.seen.size < T.probe * probeOf(e.st)) { p.seen.add(e.i); e.ok ? p.ok++ : p.bad++; } }
       x.n++; x.last = e.d; x.lastOk = e.ok; x.at = k; x.last20.push(e.ok); if (x.last20.length > T.ruleLast) x.last20.shift();
       (e.x || []).forEach(w => x.conf[w] = (x.conf[w] || 0) + 1);
       const kind = kindOf(e.i);
       if (e.ok) {
-        x.ok++; x.days.add(e.d); x.games.add(e.k);
+        x.ok++; x.days.add(e.d); x.games.add(GAMES[e.k]?.as || e.k);
         if (x.done) { if (x.doneDay !== e.d) { x.level = Math.min(x.level + 1, T.gaps.length - 1); x.doneDay = e.d; } }
         else if (kind === 'rule' ? x.last20.length >= T.ruleMin && x.days.size > 1 && x.last20.filter(Boolean).length / x.last20.length >= T.ruleOk
           : x.lapsed ? x.days.size >= T.backDays : kind === 'word' || kind === 'sound' ? x.days.size >= T.days && x.games.size >= T.games : x.days.size >= T.softDays) { x.done = x.ever = true; x.doneDay = e.d; x.level = 0; x.lapsed = false; }
       } else {
         x.bad++;
         if (kind === 'rule') { if (x.done && x.last20.filter(Boolean).length / x.last20.length < T.ruleOk) x.done = false; }
+        else if (x.done && GAMES[e.k]?.hard) { x.level = 0; x.doneDay = e.d; }
         else if (x.done) { x.done = false; x.lapsed = true; x.days = new Set(); x.games = new Set(); }
       }
     }
@@ -158,12 +169,17 @@
   function can(it, g) {
     switch (g) {
       case 'pic': case 'race': return it.kind === 'word' || it.kind === 'sound';
-      case 'pairs': return it.kind === 'word' || it.kind === 'sound';
+      case 'pairs': case 'mem': return it.kind === 'word' || it.kind === 'sound';
       case 'hear': case 'dict': return it.kind === 'word' || it.kind === 'sound';
       case 'spell': return it.kind === 'sound' || it.kind === 'word' && canSpell(it);
       case 'miss': return it.kind === 'sound' || it.kind === 'word' && canMiss(it);
       case 'gap': return it.kind === 'rule' || it.kind === 'word' && it.ex?.length > 0;
       case 'sent': return it.kind === 'sent';
+      case 'mean': case 'echo': return it.kind === 'sent' && !!it.he;
+      case 'pop': return it.kind === 'word';
+      case 'sort': return !!it.topic;
+      case 'fix': return it.kind === 'rule' && it.id !== 'r:base/formal-informal'; // שם המשפטים תקינים, ורק הסגנון לא מתאים
+      case 'type': case 'cross': return it.kind === 'word' && canSpell(it);
     }
     return false;
   }
@@ -236,22 +252,44 @@
     }
     return mix(got).map(i => ix.items.get(i));
   }
+  // משחקים שמתרגלים רק מה שכבר נפגש: קודם מה שעוד לא יציב, ומה שלא חזר הכי הרבה זמן. חומר של מיקוד בא לפני השאר
+  const KNOWN = { mem: 4, sort: 6, fix: 2, type: 4, cross: 8 };
+  function known(cx, g, n) {
+    const { ix, an, kid } = cx, s = GAMES[g].s, m = an.rec[s], f = focusOf(kid).filter(p => ix.sources[p]), ex = examOf(kid).filter(p => ix.sources[p]);
+    const met = i => g === 'fix' ? m.has(i) : s === 'w' ? m.get(i)?.ok : 'rwl'.split('').some(z => an.rec[z].get(i)?.ok);
+    const rank = i => { const x = m.get(i); return !x ? 1 : !x.done ? (x.lastOk && x.last === cx.today ? 2 : 0) : lack(x, cx.today, an.count) ? 1 : 3; }, age = i => m.get(i)?.at || 0;
+    const from = (srcs, exam) => { const ids = uniq(srcs.flatMap(p => ix.sources[p].items)).filter(i => can(ix.items.get(i), g) && met(i)); return mix(ids).sort(exam ? (a, b) => urge(m.get(b), an.count) - urge(m.get(a), an.count) : (a, b) => rank(a) - rank(b) || age(a) - age(b)); };
+    return uniq([...from(ex, 1), ...from(f), ...from(['base', ...Object.keys(kid.packs || {}).filter(p => ix.sources[p])])]).slice(0, n).map(i => ix.items.get(i));
+  }
+  function sorts(cx) { // שלושה סלים שלא קרובים מדי זה לזה, ומילים מעורבבות מכולם
+    const { topics } = cx.ix, all = known(cx, 'sort', 400), by = topics.map(t => ({ t, l: all.filter(i => i.topic === t.id) })).filter(x => x.l.length > 1), top = all.slice(0, 40), got = [];
+    for (const x of mix(by).sort((a, b) => top.filter(i => i.topic === b.t.id).length - top.filter(i => i.topic === a.t.id).length + (Math.random() - .5) * 6)) if (got.length < 3 && !got.some(y => (y.t.not || []).includes(x.t.id) || (x.t.not || []).includes(y.t.id))) got.push(x);
+    if (got.length < 2) return null; const items = mix(got.flatMap(x => x.l.slice(0, 3))); return items.length < 5 ? null : { bins: got.map(x => x.t), items };
+  }
+  function fixes(cx, n = 6) { // כמה כללים לסירוגין, כי ההבדל ביניהם הוא מה שלומדים
+    const l = known(cx, 'fix', 4), out = []; for (let i = 0; l.length && out.length < n; i++) out.push(l[i % l.length]); return out;
+  }
+  function round(cx, g) { // הפריטים של סבב אחד
+    if (g === 'fix') return fixes(cx); if (g === 'type') return mix(known(cx, g, T.round)); if (g === 'mean' || g === 'echo' || g === 'sent') return pick(cx, g).slice(0, 6); return pick(cx, g);
+  }
   function open(cx) { // המשחקים שיש להם עכשיו מה להציע
     const { kid, sound } = cx;
     return Object.keys(GAMES).filter(g => {
       const s = GAMES[g].s; if (!kid.skills[s] || s === 'l' && !sound) return false;
       if (g === 'story' || g === 'tale') return talesFor(cx, g).length > 0;
-      const need = g === 'pairs' ? 4 : g === 'sent' || g === 'gap' ? 3 : 2;
-      return [...focusOf(kid), 'base', ...Object.keys(kid.packs || {})].some(p => pool(cx, p, s, g).length >= need) && (g !== 'gap' && g !== 'sent' || pick(cx, g).length >= need);
+      if (g === 'sort') return !!sorts(cx); if (g === 'mem') return !!cards(cx); if (KNOWN[g]) return known(cx, g, KNOWN[g]).length >= KNOWN[g];
+      const need = g === 'pairs' ? 4 : g === 'pop' ? 5 : ['sent', 'gap', 'mean', 'echo'].includes(g) ? 3 : 2;
+      return [...focusOf(kid), 'base', ...Object.keys(kid.packs || {})].some(p => pool(cx, p, s, g).length >= need) && (!['gap', 'sent', 'mean', 'echo'].includes(g) || pick(cx, g).length >= need);
     });
   }
-  function best(cx, games, log) { // ההצעה הראשית: המשחק שתורגל הכי פחות לאחרונה, וסיפור כשיש מיקוד בסיפור
-    const last = {}; log.forEach((e, i) => { if (e.k) last[e.g || e.k] = i + 1; });
+  function best(cx, games, log) { // ההצעה הראשית: מיומנות שלא תורגלה לאחרונה, ובה המשחק שחיכה הכי הרבה, וסיפור כשיש מיקוד בסיפור
+    const last = {}, use = {}; log.forEach((e, i) => { if (e.k) { const g = e.g || e.k; last[g] = i + 1; if (GAMES[g]) use[GAMES[g].s] = i + 1; } });
     const f = focusOf(cx.kid).some(p => cx.ix.sources[p]?.tales.length);
     const st = cx.an.stage, on = [...'rwl'].filter(s => cx.kid.skills[s] && (s !== 'l' || cx.sound)), top = Math.max(...on.map(s => st[s].n));
     const lag = g => { const x = st[GAMES[g].s]; return Math.min(60, (top - x.n) * 20) + (g === 'gap' && x.got >= x.need && !x.ready && !x.all ? 30 : 0); }; // מיומנות שנשארה מאחור, או כללים שחוסמים את המעבר, מוצעים קודם
-    const w = g => (last[g] || 0) - (f && (g === 'story' || g === 'tale') ? 40 : 0) - (f ? 0 : lag(g));
-    return [...games].sort((a, b) => w(a) - w(b))[0];
+    const w = g => (last[g] || 0) + 2 * (use[GAMES[g].s] || 0) + (KNOWN[g] ? 250 : GAMES[g].plus && g !== 'pop' ? 120 : 0) - (f && (g === 'story' || g === 'tale') ? 40 : 0) - (f ? 0 : lag(g));
+    const g = games.filter(x => x !== 'mem'); // קלפי זיכרון הם הפוגה, ולכן הם לא ההצעה הראשית
+    return (g.length ? g : [...games]).sort((a, b) => w(a) - w(b))[0];
   }
 
   /* ---- בניית שאלה ---- */
@@ -282,6 +320,11 @@
       const used = cx.usedEx ??= new Set(); if (it.list.every(e => used.has(it.id + e.en))) it.list.forEach(e => used.delete(it.id + e.en));
       const left = it.list.filter(e => !used.has(it.id + e.en)), e = mix(left.length ? left : it.list)[0]; used.add(it.id + e.en);
       const a = /\[([^\]]+)\]/.exec(e.en)[1];
+      if (g === 'fix') { // המשפט מוצג עם טעות אחת. קודם מוצאים אותה, ואז בוחרים מה מתאים במקומה
+        const bad = mix(e.wrong)[0], [l, r] = e.en.split(/\[[^\]]+\]/), cut = (x, b) => x.trim().split(/\s+/).filter(Boolean).map(v => ({ v, b })), tail = /^[^\s]+/.exec(r)?.[0] || '';
+        const toks = [...cut(l), ...cut(bad + tail, 1), ...cut(r.slice(tail.length))];
+        return { ...q, type: 'spot', title: 'איפה הטעות במשפט?', he2: e.he, say: plain(e.en), ans: a, en: l + bad + r, right: plain(e.en), bad, he: e.he, rule: it, toks, opts: mix([a, ...e.wrong.filter(v => v !== bad)]).map(v => ({ v, en: v })) };
+      }
       return { ...q, type: 'choice', title: 'מה חסר במשפט?', gap: e.en, he2: e.he, say: plain(e.en), ans: a, en: plain(e.en), he: e.he, rule: it, opts: mix([a, ...e.wrong]).map(v => ({ v, en: v })) };
     }
     if (it.kind === 'quest') {
@@ -290,7 +333,9 @@
       return { ...q, type: 'choice', ask: it.q.ask.en, askHe: it.q.ask.he, why: it.q.why_he, ans: it.q.answer.en, wide: 1, opts: mix([it.q.answer, ...it.q.wrong]).map(o => ({ v: o.en, en: o.en, tip: o.he })), from: it.from };
     }
     if (it.kind === 'sent') {
-      const tok = it.en.split(' '); let m = mix(tok); for (let i = 0; i < 9 && m.join() === tok.join(); i++) m = mix(tok);
+      if (g === 'mean') return { ...q, type: 'choice', title: 'מה כתוב כאן?', line: it.en, say: it.en, aud: it.aud, ans: it.he, wide: 1, opts: mix([it, ...unlike(cx, it, 3)]).map(o => ({ v: o.he, he: o.he })) };
+      const tok = it.en.split(' '); if (g === 'echo') return { ...q, type: 'build', title: 'מקשיבים למשפט, ובונים אותו', audio: it.en, aud: it.aud, after: it.he, tokens: tok, chips: mix([...tok, ...extra(cx, tok, 2)]), sep: ' ', say: it.en };
+      let m = mix(tok); for (let i = 0; i < 9 && m.join() === tok.join(); i++) m = mix(tok);
       return { ...q, type: 'build', title: 'מסדרים את המילים למשפט', he2: it.he, tokens: tok, chips: m, sep: ' ', say: it.en, aud: it.aud };
     }
     if (sound) {
@@ -308,6 +353,9 @@
     }
     // מילה
     const show = { pic: it.pic, img: it.img, he2: it.he };
+    if (g === 'sort') { const bins = cx.bins?.some(t => t.id === it.topic) ? cx.bins : [ix.topics.find(t => t.id === it.topic), ...ix.topics.filter(t => t.id !== it.topic).slice(0, 2)]; return { ...q, type: 'choice', title: 'לאיזה סל שייכת המילה?', big: it.en, say: it.en, aud: it.aud, after: it.he, ans: it.topic, bins: 1, opts: bins.map(t => ({ v: t.id, he: t.he, pic: t.pic })) }; }
+    if (g === 'pop') return { ...q, type: 'choice', title: 'איזה בלון מתאים למה ששמעת?', audio: it.en, aud: it.aud, sky: 1, opts: opt(others(cx, it, 4, { s, pic: 1 }), face) };
+    if (g === 'type') return { ...q, ...show, type: 'type', title: 'כותבים את המילה באנגלית', tokens: [...it.en], say: it.en, aud: it.aud, audioHint: it.en };
     if (g === 'pic') return { ...q, ...show, type: 'choice', title: it.pic || it.img ? 'מה רואים בתמונה?' : 'איך כותבים באנגלית?', say: it.en, aud: it.aud, opts: opt(others(cx, it, 3, { s, type: 1 }), o => ({ v: o.en, en: o.en })) };
     if (g === 'race') return { ...q, type: 'choice', title: 'מה פירוש המילה?', big: it.en, opts: opt(others(cx, it, 3, { s, type: 1 }), face) };
     if (g === 'hear') return { ...q, type: 'choice', title: 'מקשיבים, ובוחרים את הציור', audio: it.en, aud: it.aud, opts: opt(others(cx, it, 3, { s, pic: 1 }), face) };
@@ -320,15 +368,50 @@
     }
     return build(q, it.en, it, it);
   }
+  function unlike(cx, it, n) { // תרגומים של משפטים אחרים, קודם כאלה שיש להם מילים משותפות
+    const w = new Set(norm(it.en).replace(/[^a-z' ]/g, '').split(' ')), top = Math.max(it.stage || 1, ...'rwl'.split('').map(s => cx.an.stage[s].n)), out = [];
+    const all = [...cx.ix.items.values()].filter(o => o.kind === 'sent' && o.id !== it.id && o.he && (!o.stage || o.stage <= top)).map(o => { const l = norm(o.en).replace(/[^a-z' ]/g, '').split(' '); return [l.filter(x => w.has(x)).length / Math.max(l.length, w.size) + Math.random() * .25, o]; }).sort((a, b) => b[0] - a[0]);
+    for (const [, o] of all) { if (out.length === n) break; if (![it, ...out].some(p => bare(p.he) === bare(o.he) || heSame(p.he, o.he))) out.push(o); } return out;
+  }
+  function extra(cx, tok, n) { // מילים מיותרות ל"משפט באוזן", שלא נשמעות כמו מילה מהמשפט
+    const t = tok.map(x => norm(x).replace(/[^a-z']/g, '')), out = [], top = Math.max(...'rwl'.split('').map(s => cx.an.stage[s].n));
+    for (const o of mix([...cx.ix.items.values()].filter(o => o.kind === 'word' && /^[a-z]{2,8}$/.test(o.en) && (o.stage || 1) <= top))) { if (out.length === n) break; if (![...t, ...out].some(x => near(x, o.en) < 3)) out.push(o.en); } return out;
+  }
   // אות אחרת שנותנת מילה אמיתית אחרת מהמאגר לא תוצע כטעות
   const spells = (cx, w, it) => { const o = cx.ix.word(w); return o && heSame(o.he, it.he); };
   function build(q, en, w, it) {
     const tok = [...en]; let m = mix(tok); for (let i = 0; i < 9 && m.join() === tok.join(); i++) m = mix(tok);
     return { ...q, type: 'build', title: 'בונים את המילה', pic: w?.pic, img: w?.img, he2: w?.he, tokens: tok, chips: m, sep: '', say: en, aud: it.aud, audioHint: en, ans: en };
   }
-  function pairs(cx) {
-    const l = []; for (const it of pick(cx, 'pairs', 12)) { if (l.length === 5) break; if (l.some(o => o.kind !== it.kind || heSame(o.he, it.he) || norm(o.en) === norm(it.en) || o.kind === 'sound' && (clash(o.en, it.en) || (o.en.length > 1) !== (it.en.length > 1)))) continue; l.push(it); }
+  function pairs(cx, from = pick(cx, 'pairs', 12), n = 5) {
+    const l = []; for (const it of from) { if (l.length === n) break; if (l.some(o => o.kind !== it.kind || heSame(o.he, it.he) || norm(o.en) === norm(it.en) || o.kind === 'sound' && (clash(o.en, it.en) || (o.en.length > 1) !== (it.en.length > 1)))) continue; l.push(it); }
     return l.map(it => ({ it, id: it.id, en: it.en, other: it.kind === 'sound' ? (it.en.length === 1 ? { en: it.en.toUpperCase() } : (w => ({ pic: w?.pic, he: w?.he || it.he }))(it.kw.map(cx.ix.word).find(w => w?.pic) || cx.ix.word(it.kw[0]))) : face(it) }));
+  }
+  function cards(cx) { // קלפי זיכרון, כולם מאותו סוג. הסוג שעומד ראשון בתור קודם, ואם אין בו מספיק זוגות עוברים לסוג אחר
+    const l = known(cx, 'mem', 40); for (const k of uniq(l.map(i => i.kind))) { const p = pairs(cx, l.filter(i => i.kind === k).slice(0, 16), 6); if (p.length > 2) return p; } return null;
+  }
+  // תשבץ: מניחים מילה ראשונה, וכל מילה אחרת חייבת לחצות מילה שכבר נמצאת. בוחרים את הלוח המוצלח מכמה ניסיונות
+  function cross(cx, want = 6, size = 11) {
+    const src = known(cx, 'cross', 18).filter(i => i.en.length > 2 && i.en.length < 10), words = []; let best = null;
+    for (const i of src) if (!words.some(o => norm(o.en) === norm(i.en) || heSame(o.he, i.he))) words.push(i);
+    for (let t = 0; t < 40; t++) {
+      const l = [...mix(words.slice(0, 9)).sort((a, b) => b.en.length - a.en.length + (Math.random() - .5) * 3), ...mix(words.slice(9))], g = new Map(), way = new Set(), at = (x, y) => g.get(x + ',' + y), put = []; let x0 = 0, x1 = -1, y0 = 0, y1 = -1;
+      const fit = (w, x, y, d) => { // d אפס לרוחב, אחת לאורך. מחזיר כמה חציות, או מינוס אחת כשאי אפשר
+        const dx = d ? 0 : 1, dy = d ? 1 : 0, n = w.length; if (at(x - dx, y - dy) || at(x + dx * n, y + dy * n)) return -1; let k = 0;
+        for (let i = 0; i < n; i++) { const X = x + dx * i, Y = y + dy * i, c = at(X, Y); if (c) { if (c !== w[i] || way.has(X + ',' + Y + d)) return -1; k++; } else if (at(X + dy, Y + dx) || at(X - dy, Y - dx)) return -1; }
+        const W = Math.max(x1, x + dx * (n - 1)) - Math.min(x0, x) + 1, H = Math.max(y1, y + dy * (n - 1)) - Math.min(y0, y) + 1; return W > size || H > size || k === n ? -1 : k;
+      };
+      for (const it of l) {
+        if (put.length === want) break; const w = it.en.toLowerCase(); let to = null;
+        if (!put.length) to = [0, 0, 0];
+        else { const o = []; for (const [k, c] of g) { const [X, Y] = k.split(',').map(Number); [...w].forEach((z, i) => { if (z === c) for (const d of [0, 1]) { const x = d ? X : X - i, y = d ? Y - i : Y, s = fit(w, x, y, d); if (s > 0) o.push([x, y, d, s + Math.random()]); } }); } to = o.sort((a, b) => b[3] - a[3])[0]; }
+        if (!to) continue; const [x, y, d] = to; [...w].forEach((c, i) => { const k = (d ? x : x + i) + ',' + (d ? y + i : y); g.set(k, c); way.add(k + d); });
+        put.push({ it, id: it.id, en: it.en, w, x, y, d }); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, d ? x : x + w.length - 1); y1 = Math.max(y1, d ? y + w.length - 1 : y);
+      }
+      const score = put.length * 100 - (x1 - x0 + 1) * (y1 - y0 + 1); if (!best || score > best.score) best = { score, put, x0, y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+    }
+    if (!best || best.put.length < 4) return null; const list = best.put.map(p => ({ ...p, x: p.x - best.x0, y: p.y - best.y0 })).sort((a, b) => a.y - b.y || a.x - b.x), num = new Map();
+    list.forEach(p => { const k = p.x + ',' + p.y; if (!num.has(k)) num.set(k, num.size + 1); p.n = num.get(k); }); return { list, w: best.w, h: best.h };
   }
   function final(cx, s) { // אתגר הסיום של השלב: חומר שלא הופיע קודם
     const st = cx.ix.stages[cx.an.stage[s].n - 1], exam = st.exam[s], g = { r: exam ? 'gap' : 'pic', l: 'dict', w: 'spell' }[s];
@@ -347,16 +430,16 @@
     return [...an.rec[s].values()].filter(x => x.bad >= 2 && !x.done && x.last20.slice(-5).filter(Boolean).length / Math.min(5, x.last20.length) < .8 && ix.items.has(x.id)).sort((a, b) => b.bad / b.n - a.bad / a.n || b.bad - a.bad).map(x => ({ ...x, it: ix.items.get(x.id) }));
   }
   // באילו מיומנויות מתרגלים את הפריט, ומה מצבו: done נרכש, work בתרגול, new עוד לא תורגל
-  const skillsOf = it => [...'rwl'].filter(s => Object.keys(GAMES).some(g => GAMES[g].s === s && (it.kind === 'quest' ? g === 'story' || g === 'tale' : can(it, g))));
+  const skillsOf = it => [...'rwl'].filter(s => Object.keys(GAMES).some(g => GAMES[g].s === s && !GAMES[g].plus && (it.kind === 'quest' ? g === 'story' || g === 'tale' : can(it, g))));
   function status(an, kid, it) {
     const need = skillsOf(it).filter(s => kid.skills[s]), x = need.map(s => an.rec[s].get(it.id)), last = an.recent.get(it.id) || [];
     return { state: need.length && x.every(z => z?.done) ? 'done' : last.length ? 'work' : 'new', ok: last.filter(Boolean).length, of: last.length };
   }
   function packProgress(an, ix, kid, p) {
     const out = {}; for (const s of 'rwl') {
-      if (!kid.skills[s]) continue; const ids = (ix.sources[p]?.items || []).filter(i => Object.keys(GAMES).some(g => GAMES[g].s === s && (can(ix.items.get(i), g) || (g === 'story' || g === 'tale') && ix.items.get(i).kind === 'quest' && ix.sources[p].tales.length)));
+      if (!kid.skills[s]) continue; const ids = (ix.sources[p]?.items || []).filter(i => Object.keys(GAMES).some(g => GAMES[g].s === s && !GAMES[g].plus && (can(ix.items.get(i), g) || (g === 'story' || g === 'tale') && ix.items.get(i).kind === 'quest' && ix.sources[p].tales.length)));
       if (ids.length) out[s] = { of: ids.length, done: ids.filter(i => an.rec[s].get(i)?.done).length, seen: ids.filter(i => an.rec[s].has(i)).length };
     } return out;
   }
-  return { GAMES, SKILLS, T, wordId, words, suggest, parse, index, analyze, pick, pool, open, best, ask, pairs, final, talesFor, hard, packProgress, others, mix, uniq, plain, norm, focusOf, examOf, urge, status, can, near };
+  return { GAMES, SKILLS, T, wordId, words, suggest, parse, index, analyze, pick, pool, open, best, ask, pairs, cards, known, sorts, round, cross, final, talesFor, hard, packProgress, others, mix, uniq, plain, norm, focusOf, examOf, urge, status, can, near };
 });
