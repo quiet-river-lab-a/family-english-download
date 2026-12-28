@@ -52,8 +52,20 @@ const CityArt = (() => {
   const LAMPS = [-1.2, 6.2, 14.6, 20.5], LANE = 8.85;
 
   /* ---- אנשים ---- */
-  // אנשי הרחוב עומדים ליד המקום שלהם מרגע שהוא נפתח. העוברים והשבים (crowd-1 עד crowd-6) מצוירים בתנוחה אחת, ולכן הם רק לקוחות ולא מהלכים: בלי ציורי הליכה הם נראו מחליקים
+  // אנשי הרחוב עומדים ליד המקום שלהם מרגע שהוא נפתח. crowd-1 עד crowd-6 הם הלקוחות בדוכן, ו-walk-1 עד walk-6 הם אותם אנשים הולכים ברחוב
   const FOLK = [['ben', 4.6, 5.9, 'bakery'], ['gold', 10.9, 6.1, 'grocery'], ['sam', 16.6, 6.1, 'carpentry'], ['farmer', 15.2, 10.6, 'bakery'], ['miller', 18.6, 10.9, 'bakery']], whoIs = who => typeof who === 'number' ? 'crowd-' + (who % 6 + 1) : who;
+  // העוברים והשבים. בגיליון walk שמונה שלבים של שני צעדים, וב-pics.js כתוב כמה הגוף התקדם בכל שלב, ביחס לגובה הדמות.
+  // השלב נקבע רק לפי המרחק שהדמות עברה, ולכן הנעל נשארת על האבן, ומי שלא מתקדם לא מזיז רגליים. pace: יחידות ציור בשנייה
+  const TALLW = 88, PACE = [62, 56, 58, 48, 44, 38], FROM = -14.5, TILL = 35, ease = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, bump = (u, a, b) => ease(a - 1.8, a, u) * (1 - ease(b, b + 1.8, u));
+  // שני מסלולים לאורך הרחוב: ימינה מאחורי הדוכן, ושמאלה לפניו. שניהם עוקפים את המזרקה
+  const lane = (east, u, st) => { const f = st.built.includes('fountain') ? bump(u, -2.6, 2.4) : 0; return east ? 7.4 - .85 * bump(u, 8, 12) + 1.9 * f : 8.1 + 1.2 * bump(u, 8.2, 12.2) + 1.5 * f; };
+  const walkers = () => PACE.map((pace, i) => ({ n: 'walk-' + (i + 1), pace, east: i % 2 === 0, u: FROM + (TILL - FROM) * ((i * .37 + .22) % 1), gone: 0 }));
+  // איזה שלב מצוירים אחרי דרך d, וכמה הוא רחוק מהמקום המדויק שלו
+  function pose(n, d) { const K = CITY_PICS[n][2], all = K[8]; d = (d / TALLW) % all; let k = 0; for (let i = 1; i <= 8; i++) if (Math.abs(K[i] - d) < Math.abs(K[k] - d)) k = i; return [k % 8, (K[k] - d) * TALLW]; }
+  function stroll(w, dt, st, view) { // מתקדם לאורך המסלול, ומחזיר היכן הדמות עומדת. מי שיצא מהתמונה (view) נכנס שוב מהצד השני שלה, כדי שהרחוב לא יתרוקן
+    const go = w.east ? 1 : -1, P = u => iso(u, lane(w.east, u, st)), a = P(w.u), b = P(w.u + go * .05), long = Math.hypot(b[0] - a[0], b[1] - a[1]), step = w.pace * dt; w.u += go * .05 * step / long; w.gone += step; if (view) { const [x, y] = P(w.u); if (w.east ? x > view.x1 || y > view.y1 : x < view.x0 || y < view.y0) w.u = w.east ? Math.max(FROM, (view.x0 - X0) / 32 + 7, (view.y0 - Y0) / 16 - 7) : Math.min(TILL, (view.x1 - X0) / 32 + 8, (view.y1 - Y0) / 16 - 8); } if (w.u > TILL || w.u < FROM) w.u = w.east ? FROM : TILL;
+    const [k, off] = pose(w.n, w.gone), p = P(w.u); return { k, x: p[0] + (b[0] - a[0]) / long * off * .5, y: p[1] + (b[1] - a[1]) / long * off * .5, key: w.u + lane(w.east, w.u, st) };
+  }
   // גברת גולד מצוירת עם הבן שלה. בתמונה קטנה רואים רק אותה
   const CLOSE = { gold: [0, .63] };
   function portrait(cv, name, t = 0) {
@@ -68,16 +80,27 @@ const CityArt = (() => {
   // המצלמה: גוררים את הרחוב, ומתקרבים בגלגלת או בכפתורים. בשיחה היא נוסעת לבד למקום שבו מדברים (get().look).
   // מודד את עצמו: כשהמחשב לא עומד בקצב, הרחוב עובר לתצוגה חסכונית עם פחות אנשים, פחות גשם ובלי נסיעות מצלמה
   function stage(el, get) {
-    const back = el.querySelector('.cback'), front = el.querySelector('.cmove'), c = front.getContext('2d'); load(); let raf = 0, prev = 0, slow = 0, eco = false, last = 0, dead = false, key = '', cv, w = 1, h = 1, d = 1, low = 1, cam = null, user = null, drag = null, settled = 0; const still = matchMedia('(prefers-reduced-motion: reduce)').matches, drops = Array.from({ length: 170 }, () => [Math.random() * W, Math.random() * H, .7 + Math.random() * .6]), cups = {};
+    const back = el.querySelector('.cback'), front = el.querySelector('.cmove'), c = front.getContext('2d'); load(); let raf = 0, prev = 0, slow = 0, eco = false, last = 0, dead = false, key = '', cv, w = 1, h = 1, d = 1, low = 1, cam = null, user = null, drag = null, settled = 0; const still = matchMedia('(prefers-reduced-motion: reduce)').matches, drops = Array.from({ length: 170 }, () => [Math.random() * W, Math.random() * H, .7 + Math.random() * .6]), cups = {}, crowd = walkers();
     const clamp = q => { const z = Math.max(low, Math.min(low * 2.4, q.z)), mx = w / 2 / z, my = h / 2 / z; return { z, x: Math.max(mx, Math.min(W - mx, q.x)), y: Math.max(my, Math.min(H - my, q.y)) }; };
     const HOME = [720, 365, 1.2], goal = () => { const f = get().look; if (!f || !SPOTS[f]) return clamp(user); const p = SPOTS[f], z = low * (f === 'stall' ? 1.5 : 1.9); return clamp({ z, x: p[0], y: p[1] + (h / 2 - (f === 'stall' ? 84 : h * .36)) / z }); };
     // תמונה מוקטנת מוכנה מראש, חדה יותר ומהירה יותר מהקטנה בכל פעם
-    const small = (n, px) => { const P = has(n); if (!P) return null; px = Math.min(P[1], Math.max(8, Math.round(px))); const dark = get().night, o = cups[n]; if (o && o.dark === dark && (o.px === px || !settled)) return o.s; const s = Object.assign(document.createElement('canvas'), { height: px, width: Math.max(1, Math.round(px * P[0] / P[1])) }), z = s.getContext('2d'); z.imageSmoothingQuality = 'high'; z.drawImage(art[n].i, 0, 0, s.width, s.height); if (dark) { z.globalCompositeOperation = 'multiply'; z.fillStyle = '#4a5c94'; z.fillRect(0, 0, s.width, s.height); z.globalCompositeOperation = 'destination-in'; z.drawImage(art[n].i, 0, 0, s.width, s.height); } cups[n] = { s, px, dark }; return s; };
+    const small = (n, px, cell) => { const P = has(n); if (!P) return null; px = Math.min(P[1], Math.max(8, Math.round(px))); const dark = get().night, id = cell === undefined ? n : n + '/' + cell, from = [(cell || 0) * P[0], 0, P[0], P[1]], o = cups[id]; if (o && o.dark === dark && (o.px === px || !settled)) return o.s; const s = Object.assign(document.createElement('canvas'), { height: px, width: Math.max(1, Math.round(px * P[0] / P[1])) }), z = s.getContext('2d'); z.imageSmoothingQuality = 'high'; z.drawImage(art[n].i, ...from, 0, 0, s.width, s.height); if (dark) { z.globalCompositeOperation = 'multiply'; z.fillStyle = '#4a5c94'; z.fillRect(0, 0, s.width, s.height); z.globalCompositeOperation = 'destination-in'; z.drawImage(art[n].i, ...from, 0, 0, s.width, s.height); } cups[id] = { s, px, dark }; return s; };
     const quick = (n, x, y, w1, ax = .5, ay = 1) => { const P = has(n), s = P && small(n, w1 * P[1] / P[0] * cam.z * d); if (s) c.drawImage(s, x - w1 * ax, y - w1 * P[1] / P[0] * ay, w1, w1 * P[1] / P[0]); return s; };
-    function figure(n, x, y, tall, t) { const s = small(n, tall * cam.z * d), P = has(n); if (!s) return; const q = tall * P[0] / P[1], b = tall * (1 + Math.sin(t * 1.7) * .004); oval(c, x + 2, y - 2, q * .4, tall * .055, 'rgba(0,20,20,.28)'); c.drawImage(s, x - q / 2, y - b, q, b); }
-    function pins() { const top = document.querySelector('#cnow:not([hidden])')?.getBoundingClientRect(); // גם לא מאחורי המשימה של עכשיו
-      const goal = document.querySelector('#cgoal:not([hidden])')?.getBoundingClientRect(); // תווית לא מסתתרת מאחורי לוח המשימות
-      el.querySelectorAll('[data-spot]').forEach(b => { const p = SPOTS[b.dataset.spot], half = b.offsetWidth / 2 + 8; let x = Math.max(half, Math.min(w - half, w / 2 + (p[0] - cam.x) * cam.z)), y = Math.max(120, Math.min(h - 14, h / 2 + (p[1] - cam.y) * cam.z)); if (goal && y - b.offsetHeight < goal.bottom && x - half < goal.right) x = goal.right + half; if (top && x + half > top.left && y - b.offsetHeight - 24 < top.bottom) y = top.bottom + b.offsetHeight + 24; b.style.left = x + 'px'; b.style.top = y + 'px'; }); }
+    // דמות מונחת על פיקסלים שלמים ובלי מתיחה, אחרת היא נראית מטושטשת לצד הבתים. flip: פונה ימינה
+    function figure(n, x, y, tall, cell, flip) {
+      const s = small(n, tall * cam.z * d, cell), P = has(n); if (!s) return; const q = tall * P[0] / P[1], m = c.getTransform(), k = settled ? 1 : tall * cam.z * d / s.height; oval(c, x + 2, y - 2, cell === undefined ? q * .4 : q * .3, tall * .055, 'rgba(0,20,20,.28)');
+      const X = Math.round(m.a * x + m.e), Y = Math.round(m.d * y + m.f); c.setTransform(flip ? -k : k, 0, 0, k, X, Y); c.drawImage(s, -Math.round(s.width / 2), -s.height); c.setTransform(m);
+    }
+    // תווית יושבת על המקום שלה. מקום שמחוץ לתמונה, או מאחורי לוח, מופיע כתווית קטנה בשוליים עם חץ לכיוון שלו
+    function pins() {
+      const box = q => document.querySelector(q)?.getBoundingClientRect(), top = box('#cnow:not([hidden])'), goal = box('#cgoal:not([hidden])'), roof = Math.max(box('.chud')?.bottom || 0, 60), used = [];
+      const hit = (x, y, W2, H2, r) => r && x + W2 > r.left - 4 && x - W2 < r.right + 4 && y > r.top - 4 && y - H2 < r.bottom + 4;
+      el.querySelectorAll('[data-spot]').forEach(b => {
+        const p = SPOTS[b.dataset.spot], X = w / 2 + (p[0] - cam.x) * cam.z, Y = h / 2 + (p[1] - cam.y) * cam.z, far = X < 10 || X > w - 10 || Y < roof + 10 || Y > h + 10; b.classList.toggle('far', far);
+        const half = b.offsetWidth / 2 + 8, tall = b.offsetHeight + 12; let x = Math.max(half, Math.min(w - half, X)), y = Math.max(roof + tall, Math.min(h - 14, Y));
+        for (const r of [top, goal]) if (hit(x, y, half, tall, r)) y = r.bottom + tall + 6; if (far) for (const r of used) if (hit(x, y, half, tall, r)) y = r.bottom + tall + 6; used.push({ left: x - half, right: x + half, top: y - tall, bottom: y }); b.classList.toggle('far', far || Math.hypot(x - X, y - Y) > 70); b.style.setProperty('--turn', Math.atan2(Y - y + tall / 2, X - x) + 'rad'); b.style.left = x + 'px'; b.style.top = y + 'px';
+      });
+    }
     function fit() { const nw = el.clientWidth, nh = el.clientHeight; if (nw !== w || nh !== h || !cam) { w = nw; h = nh; d = Math.min(2, devicePixelRatio || 1); low = Math.max(w / 1290, h / 800); user = clamp(user ? { ...user } : { x: HOME[0], y: HOME[1], z: low * HOME[2] }); cam = goal(); for (const z of [back, front]) { z.width = Math.round(w * d); z.height = Math.round(h * d); } key = ''; settled = 1; } pins(); }
     function travel(dt) { // מקרב את המצלמה אל היעד
       const g = goal(), far = Math.hypot(g.x - cam.x, g.y - cam.y) * cam.z + Math.abs(g.z / cam.z - 1) * 400; if (far < .6) { if (!settled) { cam = g; settled = 1; key = ''; pins(); } return; } settled = 0; const k = still || eco || drag ? 1 : 1 - Math.exp(-dt * 5.5); cam = { x: cam.x + (g.x - cam.x) * k, y: cam.y + (g.y - cam.y) * k, z: cam.z * (g.z / cam.z) ** k }; pins();
@@ -94,8 +117,11 @@ const CityArt = (() => {
       const mist = s.sky === 'rain', bob = Math.sin(t * 1.1) * 2.4, sea = (n, x, y, W1) => { c.save(); c.translate(x, y + bob); c.rotate(Math.sin(t * .8) * .008); if (has(n)) oval(c, W1 * .02, -W1 * .1, W1 * .44, W1 * .13, 'rgba(6,40,70,.4)'); quick(n, 0, 0, W1); c.restore(); }; if (s.ship) sea('ship', 420, 800, 330); if (s.boat) sea(CITY_PICS.boat ? 'boat' : 'ship', 500, 770, 190);
       if (s.st.built.includes('lamps')) for (const u of LAMPS) items.push([LANE + u, () => quick('lamp', ...iso(u, LANE), 34, .5, .985)]);
       if (s.st.built.includes('fountain')) items.push([8.2, () => quick('fountain', ...iso(.5, 7.7, -34), 128)]); if (s.stall) items.push([19, () => stall(quick, s.st)]);
-      if (!s.night) for (const [who, u, v, on] of FOLK) if (s.st.built.includes(on) && !s.actors?.some(a => a.who === who)) items.push([u + v, () => figure(who, ...iso(u, v), 88, t + u)]);
-      for (const a of s.actors || []) items.push([a.u + a.v, () => figure(whoIs(a.who), ...iso(a.u, a.v), 90, t + a.u)]);
+      if (!s.night) for (const [who, u, v, on] of FOLK) if (s.st.built.includes(on) && !s.actors?.some(a => a.who === who)) items.push([u + v, () => figure(who, ...iso(u, v), 88)]);
+      for (const a of s.actors || []) items.push([a.u + a.v, () => figure(whoIs(a.who), ...iso(a.u, a.v), 90)]);
+      // ככל שהרחוב נבנה, עוברים בו יותר אנשים. בגשם ובמחשב חלש פחות
+      const sees = { x0: cam.x - w / 2 / cam.z - 50, x1: cam.x + w / 2 / cam.z + 50, y0: cam.y - h / 2 / cam.z - 10, y1: cam.y + h / 2 / cam.z + 110 };
+      if (!s.night && !still && s.st.built.includes('bakery')) for (const o of crowd.slice(0, Math.min(6, 1 + s.st.built.length, mist || eco ? 3 : 6))) { const p = stroll(o, dt, s.st, sees); items.push([p.key, () => figure(o.n, p.x, p.y, TALLW * 700 / 688, p.k, o.east)]); }
       items.sort((a, b) => a[0] - b[0]).forEach(x => x[1]());
       for (const b of Object.keys(POT)) if (s.st.built.includes(b)) for (let i = 0; i < 4; i++) { const q = (t * .22 + i / 4) % 1; c.globalAlpha = .34 * (1 - q); oval(c, at(b)[0] + POT[b][0] * SIZE + q * 30 + Math.sin(t + i) * 4, at(b)[1] + POT[b][1] * SIZE - q * 74, 6 + q * 15, 6 + q * 15, s.night ? '#a8b0c8' : '#fff'); } c.globalAlpha = 1;
       if (!s.night && !mist) for (let i = 0; i < 4; i++) { const x = (t * (26 + i * 5) + i * 420) % (W + 200) - 100; quick('gull', x, 330 + i * 95 + Math.sin(t + i * 2) * 16, 40 + i % 2 * 8); }
@@ -111,5 +137,5 @@ const CityArt = (() => {
     const ro = new ResizeObserver(() => { fit(); draw(last / 1000 || 0, 0); }), stop = () => { dead = true; cancelAnimationFrame(raf); ro.disconnect(); waits.delete(fresh); }, fresh = () => { for (const n in cups) delete cups[n]; draw(last / 1000 || 0, 0); }; waits.add(fresh); ro.observe(el); fit(); draw(0, 0); raf = requestAnimationFrame(frame);
     return { stop, fit, zoom, redraw() { key = ''; draw(last / 1000 || 0, 0); }, get eco() { return eco; } };
   }
-  return { stage, portrait, icon, scene: n => CITY_PICS['scene-' + n] ? `city/scene-${n}.webp` : '', SPOTS };
+  return { stage, portrait, pose, lane, stroll, walkers, iso, icon, scene: n => CITY_PICS['scene-' + n] ? `city/scene-${n}.webp` : '', SPOTS };
 })();
