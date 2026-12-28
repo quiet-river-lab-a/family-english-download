@@ -6,7 +6,7 @@
   "ההתקדמות של הילדים נשמרת גם כשמסירים משחק",
   "הרחוב הראשון נשאר במקומו, ואין צורך להוריד אותו שוב"
  ],
- "file": "raw/main/FamilyEnglish-Setup-1.12.0.exe",
+ "file": "releases/download/v1.12.0/FamilyEnglish-Setup-1.12.0.exe",
  "size": 272436758,
  "sha256": "8e1ebabb37ec82cdeacd52eff2a4dd8c49cedabf556ddaaf702ac4b9b8e9d6e1",
  "small": {
@@ -19,7 +19,7 @@
    "1.10.0",
    "1.11.0"
   ],
-  "file": "raw/main/FamilyEnglish-Small-1.12.0.exe",
+  "file": "releases/download/v1.12.0/FamilyEnglish-Small-1.12.0.exe",
   "size": 20532691,
   "sha256": "c8d7753a28453d4b85a5b81a9b78ba23c7f1d5e7c25941be84da02e1d11701ff"
  }
