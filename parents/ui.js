@@ -12,19 +12,31 @@ function gate() {
     gateBox(`<h2>${s.demo ? 'דוגמה עם ילדים שאינם אמיתיים' : 'החשבון מחובר'}</h2><p>${s.demo ? 'אפשר ללחוץ על הכול. שום דבר לא נשמר, ורענון של הדף מחזיר את ההתחלה.' : esc(s.email)}</p><p>${s.demo ? 'בדף האמיתי נכנסים עם חשבון הגוגל של המשפחה ועם קוד ההורים. כאן אין צורך בהם.' : 'הכניסה היא באותו קוד הורים של התוכנה במחשב.'}</p><button class="main" data-a="${s.demo ? 'demoin' : 'door'}">${s.demo ? 'כניסה לדוגמה' : 'כניסה עם קוד'}</button>${s.demo ? '' : '<p><button class="sub" data-a="webleave">יציאה מחשבון הגוגל</button></p>'}`);
     if (!s.demo) act.door(); return;
   }
-  gateBox(`<h2>כניסה עם חשבון הגוגל של המשפחה</h2><p>זה החשבון שהגיבוי של התוכנה מחובר אליו. הדף רואה בדרייב רק את הקבצים שהתוכנה יצרה.</p><button class="main" data-a="${old ? 'webresume' : 'webin'}">${old ? 'להמשיך' : 'כניסה עם גוגל'}</button>${hint ? `<p class="sel en">${esc(hint)}</p>` : ''}
+  gateBox(`<h2>כניסה עם חשבון הגוגל של המשפחה</h2><p>כבר לומדים אצלכם? זה החשבון שהתוכנה מחוברת אליו. משפחה חדשה? בחשבון הזה תישמר ההתקדמות.</p><p>הדף רואה בדרייב רק קבצים של אנגלית למשפחה.</p>${wide() ? '' : '<p>הילדים משחקים במחשב. בטלפון ההורים רואים את ההתקדמות וקובעים מה לומדים.</p>'}<button class="main" data-a="${old ? 'webresume' : 'webin'}">${old ? 'להמשיך' : 'כניסה עם גוגל'}</button>${hint ? `<p class="sel en">${esc(hint)}</p>` : ''}
 <label class="chk"><input type="checkbox" id="mine" ${hint ? 'checked' : ''}>המכשיר הזה שלי, לזכור את כתובת החשבון</label><p class="err" id="err" role="status"></p>${hint ? '<p><button class="sub" data-a="webother">חשבון אחר</button></p>' : ''}${left ? '<p>יצאתם, וכל מה שהדף שמר במחשב הזה נמחק. אם המחשב לא שלכם, כדאי לצאת גם מחשבון הגוגל שבדפדפן.</p><p><a class="sub" href="https://accounts.google.com/Logout" target="_blank" rel="noopener">יציאה מגוגל בדפדפן הזה</a></p>' : ''}`, tryCard());
   if (old) run(webAct.webresume);
 }
+let mineTick; // הסימון שהמכשיר שלי, עד שהמשפחה החדשה נוצרת
 async function webEnter(f) {
   const b = $('.board .main'); b.disabled = true; $('#err').textContent = 'טוען את הנתונים מהדרייב'; let r;
   try { r = await f(); } catch (e) { const s = api.web.saved(); $('#err').textContent = e.message; b.disabled = false; b.dataset.a = s ? 'webresume' : 'webin'; return; }
   if (r?.found) { another = left = 0; return gate(); }
+  if (r?.fresh) return webNew(r.email);
   gateBox(`<h2>לא נמצא גיבוי בחשבון הזה</h2><p class="sel en">${esc(r?.email || '')}</p><p>כדאי לבדוק בתוכנה שבמחשב, באזור ההורים, בלשונית ההגדרות: לאיזה חשבון הגיבוי מחובר, ואם הושלם גיבוי. שום דבר לא נכתב לחשבון.</p><button class="main" data-a="weboops">חזרה</button>`);
 }
+// חשבון שאין בו עדיין כלום: קובעים קוד הורים ומתחילים, בלי להתקין
+function webNew(email) {
+  const f = (id, t) => `<label style="display:block;margin:14px auto 0;max-width:220px">${t}<input class="txt code" style="width:100%" id="${id}" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>`;
+  gateBox(`<h2>משפחה חדשה, מתחילים כאן</h2><p class="sel en">${esc(email)}</p><p>קובעים קוד הורים של ארבע ספרות. הוא פותח את האזור שבו מוסיפים ילדים ורואים התקדמות.</p>${f('c1', 'קוד חדש')}${f('c2', 'שוב אותו קוד')}<p class="err" id="err" role="status"></p><button class="main" data-a="dosetup">להתחיל</button><p>התוכנה כבר מותקנת אצלכם? קודם מחברים אותה לחשבון גוגל, בהגדרות שבאזור ההורים, ואז נכנסים כאן עם אותו חשבון.</p><p><button class="sub" data-a="weboops">חשבון אחר</button></p>`); $('#c1').focus();
+}
 const webAct = {
+  async dosetup() {
+    const a = $('#c1').value, e = $('#err'), b = $('.board .main'); if (!/^\d{4}$/.test(a)) return e.textContent = 'הקוד צריך להיות של ארבע ספרות'; if (a !== $('#c2').value) return e.textContent = 'שני הקודים לא זהים';
+    if (b.disabled) return; b.disabled = true; e.textContent = 'שומר בדרייב'; let r; try { r = await api.web.create(a, mineTick); } catch (x) { e.textContent = x.message; b.disabled = false; return; }
+    another = left = 0; if (r.recovery) return showRecovery(r.recovery, () => parent()); gate(); toast('בחשבון הזה כבר יש משפחה. נכנסים עם הקוד שלה');
+  },
   demoin: async () => { await call('parentIn', '1234'); await parent(); },
-  webin: () => { const keep = $('#mine').checked; return webEnter(() => api.web.connect(!!another, keep)); }, webresume: () => webEnter(() => api.web.resume()),
+  webin: () => { const keep = mineTick = $('#mine').checked; return webEnter(() => api.web.connect(!!another, keep)); }, webresume: () => webEnter(() => api.web.resume()),
   webother: () => { another = 1; gate(); }, weboops: () => { another = 1; gate(); },
   async webleave() {
     const go = async () => { await call('out'); await api.web.leave(); another = 0; left = 1; gate(); }; let s = api.web.state(); if (s.dirty && !s.again) { toast('שומר לפני היציאה'); await api.web.refresh(); s = api.web.state(); }
