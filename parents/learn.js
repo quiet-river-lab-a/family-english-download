@@ -63,6 +63,48 @@
     return { add: uniq(add, wordId), miss: uniq(miss, norm) };
   }
 
+  /* ---- טקסט שההורה מדביק ---- */
+  const TITLES = /(?:^|[\s(“"'‘])(?:Mr|Mrs|Ms|Dr|St|Prof|vs|etc|e\.g|i\.e|[A-Z])\.$/;
+  // חיתוך לפסקאות ולמשפטים, במבנה של חבילה. שורות בעברית בלבד, כמו הוראות מהדף, לא נכנסות
+  function cut(text) {
+    const lines = String(text || '').replace(/\r\n?/g, '\n').replace(/([A-Za-z])’(?=[A-Za-z])/g, "$1'").replace(/\[/g, '(').replace(/\]/g, ')').split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(l => !l || !isHe(l) || /[A-Za-z]{2}/.test(l)).map(l => l.replace(/[\u0590-\u05ff]+/g, '').replace(/\s+/g, ' ').trim());
+    const spaced = lines.join('\n').trim().includes('\n\n'), paras = []; let open = false;
+    for (const l of lines) { if (!l) { open = false; continue; } if (open) paras[paras.length - 1] += ' ' + l; else paras.push(l); open = spaced || !/[.!?:]["”’')]*$/.test(l) && l.length > 45; } // שורה ארוכה בלי סוף משפט נשברה באמצע
+    const out = []; paras.forEach((p, k) => {
+      let from = 0; const push = to => { const en = p.slice(from, to).trim(); if (/[A-Za-z]/.test(en)) out.push({ n: out.length + 1, p: k + 1, en }); from = to; };
+      for (const m of p.matchAll(/[.!?]+["”’')]*\s+(?=[A-Z0-9“"'‘(])/g)) if (!TITLES.test(p.slice(from, m.index + 1))) push(m.index + m[0].length); push(p.length);
+    }); return out;
+  }
+  const tokens = t => String(t).replace(/’/g, "'").match(/[A-Za-z]+(?:[-'][A-Za-z]+)*/g) || [], forms = list => uniq(list.flatMap(t => String(t.en).match(/[A-Za-z]+(?:[-'’][A-Za-z]+)*/g) || []));
+  const SMALL = new Set("a an the and or but so if of to in on at by for from with as is am are was were be been being do does did have has had will would can could shall should may might must not no yes i you he she it we they me him her us them my your his its our their mine yours this that these those there here then than too very just also up down out off over into about who whom whose what which when where why how all any some each every both more most other such only own same again once ok oh mr mrs ms dr".split(' '));
+  const small = w => SMALL.has(w) || /'(s|t|re|ve|ll|d|m)$/.test(w) && SMALL.has(w.replace(/n?'[a-z]+$/, '')) || /n't$/.test(w);
+  const roots = w => { // צורת הבסיס האפשרית של מילה כפי שהיא בטקסט
+    const o = [w], e = (x, ...y) => w.endsWith(x) && w.length > x.length + 1 && y.forEach(z => o.push(w.slice(0, -x.length) + z)); e("'s", ''); e('ies', 'y'); e('es', '', 'e'); e('s', ''); e('ied', 'y'); e('ed', '', 'e'); e('ing', '', 'e'); e('ves', 'f', 'fe'); e('er', '', 'e'); e('est', '', 'e'); e('ier', 'y'); e('iest', 'y'); e('ly', '');
+    const d = /^(.*?([b-df-hj-np-tv-z]))\2(ed|ing|er|est)$/.exec(w); if (d) o.push(d[1]); return o;
+  };
+  // המילים שבטקסט: words מהמאגר עם הפירוש, ו-miss מילים שחסר להן פירוש
+  function textWords(base, list) {
+    const bank = new Map(), got = new Map(), miss = new Map(); for (const w of words(base)) if (!w.en.includes(' ') && !bank.has(norm(w.en))) bank.set(norm(w.en), w);
+    for (const t of list) tokens(t.en).forEach((f, i) => {
+      const w = norm(f), src = f; if (w.length < 2 || small(w)) return; const b = roots(w).map(r => bank.get(r)).find(Boolean); if (b && SMALL.has(norm(b.en))) return;
+      if (!b && /^[A-Z]/.test(f) && (i || miss.get(w)?.name !== false)) { if (i || !miss.has(w)) miss.set(w, { ...(miss.get(w) || { en: w, forms: [] }), name: i > 0 || !!miss.get(w)?.name || 0 }); miss.get(w).forms.push(src); return; } // שם פרטי, או מילה בתחילת משפט
+      const m = b ? got : miss, k = b ? b.id : w, x = m.get(k) || { ...(b ? { en: b.en, he: b.he, type: b.type, stage: b.stage } : { en: w }), forms: [] }; if (!b) x.name = false; else if (!/^[A-Z]/.test(f) || /^[A-Z]/.test(b.en) || !/[.!?]/.test(t.en)) x.name = false; else if (i && x.name !== false) x.name = true; x.forms.push(src); m.set(k, x);
+    });
+    const fin = m => [...m.values()].map(({ name, ...x }) => ({ ...x, forms: uniq(x.forms) })); return { words: fin(new Map([...got].filter(x => !x[1].name))), miss: fin(new Map([...miss].filter(x => !x[1].name && !(x[1].forms.length > 1 && x[1].forms.every(f => /^[A-Z]/.test(f)))))) };
+  }
+  // השלמת מילה במשפט מהטקסט. נבנה תמיד באותה צורה, ולכן ההתקדמות נשמרת גם אחרי עריכה של משפט אחר
+  const hash = s => { let h = 5381; for (const c of norm(s)) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
+  function blanks(list, most = 12) {
+    const all = []; for (const t of list) {
+      const k = tokens(t.en), good = k.filter((w, i) => w.length > 3 && !small(norm(w)) && /^[a-z]+$/.test(w)); if (k.length < 4 || k.length > 28 || !good.length) continue;
+      const w = [...good].sort((a, b) => b.length - a.length)[0], at = new RegExp(`(^|[^A-Za-z])${w}(?![A-Za-z])`).exec(t.en); if (!at) continue; const p = at.index + at[1].length;
+      all.push({ n: t.n, ans: w, en: t.en.slice(0, p) + '[' + w + ']' + t.en.slice(p + w.length), id: hash(t.en) });
+    }
+    const pick = uniq(all, x => x.id), step = Math.max(1, pick.length / most), out = pick.length <= most ? pick : Array.from({ length: most }, (_, i) => pick[Math.floor(i * step)]);
+    const pool = uniq(list.flatMap(t => tokens(t.en)).filter(w => w.length > 3 && !small(norm(w)) && /^[a-z]+$/.test(w)));
+    return out.map(x => ({ ...x, wrong: pool.filter(w => !norm(x.en).split(/[^a-z']+/).includes(w) && !roots(w).some(r => roots(x.ans).includes(r))) })).filter(x => x.wrong.length > 1);
+  }
+
   /* ---- אינדקס של כל מה שאפשר ללמוד ---- */
   function index(base, packs) {
     const items = new Map(), stages = [], sources = { base: { id: 'base', title: 'המסלול הבסיסי', items: [], tales: [] } };
@@ -75,11 +117,12 @@
     const word = (w, src, more) => ({ id: wordId(w), kind: 'word', en: w.en, he: w.he, pic: w.pic, img: w.image && { pack: src, file: w.image }, aud: w.audio && { pack: src, file: w.audio }, ex: (w.ex || w.examples || []).slice(), ...more });
     const sent = (x, src, more) => ({ id: 's:' + norm(x.en), kind: 'sent', en: plain(x.en), he: x.he, aud: x.audio && { pack: src, file: x.audio }, ...more });
     const okSent = en => { const n = plain(en).split(' ').length; return n >= 3 && n <= 10; };
-    const tale = (src, id, t, stage) => {
+    const tale = (src, id, t, stage, home = src) => { // home: המקור של עותק, כדי שההתקדמות בשאלות תישמר
       const list = [], add = (src, it) => { items.set(it.id, t.exam ? { ...it, stage } : it); if (!t.exam && !sources[src].items.includes(it.id)) sources[src].items.push(it.id); return it.id; }; // טקסט הסיום לא נכנס לתרגול הרגיל
-      (t.questions || []).forEach((q, i) => list.push(add(src, { id: `q:${src}/${id}/${i}`, kind: 'quest', en: q.ask.en, he: q.ask.he, q, from: q.from || [] })));
-      (t.true_false || []).forEach((q, i) => list.push(add(src, { id: `q:${src}/${id}/t${i}`, kind: 'quest', en: q.en, he: q.he, tf: q, from: q.from || [] })));
-      if ((t.events || []).length > 2) list.push(add(src, { id: `q:${src}/${id}/order`, kind: 'quest', en: 'Put the events in order', he: 'מסדרים את האירועים לפי הסדר', events: t.events, from: [] }));
+      (t.questions || []).forEach((q, i) => list.push(add(src, { id: `q:${home}/${id}/${t.own ? 'q' + hash(q.ask.en) : i}`, kind: 'quest', en: q.ask.en, he: q.ask.he, q, from: q.from || [] })));
+      (t.true_false || []).forEach((q, i) => list.push(add(src, { id: `q:${home}/${id}/t${t.own ? hash(q.en) : i}`, kind: 'quest', en: q.en, he: q.he, tf: q, from: q.from || [] })));
+      if ((t.events || []).length > 2) list.push(add(src, { id: `q:${home}/${id}/order`, kind: 'quest', en: 'Put the events in order', he: 'מסדרים את האירועים לפי הסדר', events: t.events, from: [] }));
+      if (t.own) blanks(t.text).forEach(b => list.push(add(src, { id: `q:${home}/${id}/c${b.id}`, kind: 'quest', en: b.en.replace(/\[.*\]/, '____'), blank: b, from: [b.n] })));
       if (!t.text?.length || !list.length) return;
       const it = { key: src + '/' + id, src, stage, title: t.title_en || t.title_he, title_he: t.title_he, pics: t.pics || [], text: t.text, quests: list, words: t.words || [] };
       if (t.exam) stages.at(-1).exam[t.exam] = it; else sources[src].tales.push(it);
@@ -105,11 +148,19 @@
         for (const w of p.words) { const b = bank.get(wordId(w)), it = items.get(add(src, word(b || w, src))); (b?.ex || []).filter(x => x.he && okSent(x.en)).forEach(x => add(src, sent(x, src, { stage: it.stage }))); }
         continue;
       }
+      if (p.own) { // טקסט שההורה הדביק: הציור והמשפטים מהמאגר, ועוד המשפט שבו המילה מופיעה
+        const bank = new Map(words(base).map(w => [w.id, w]));
+        for (const w of p.words || []) {
+          const b = bank.get(wordId(w)), f = [...(w.in_text || [])].sort((a, b) => b.length - a.length), ex = []; for (const x of f) { const t = p.text.find(t => new RegExp(`(^|[^A-Za-z])${x}(?![A-Za-z])`).test(t.en)), k = t && new RegExp(`(^|[^A-Za-z])${x}(?![A-Za-z])`).exec(t.en); if (k && t.en.split(' ').length < 25) { const at = k.index + k[1].length; ex.push({ en: t.en.slice(0, at) + '[' + x + ']' + t.en.slice(at + x.length) }); break; } }
+          const it = word(b ? { ...b, he: w.he } : w, src); it.ex = [...it.ex, ...ex]; add(src, it);
+        }
+        tale(src, 'text', p, undefined, p.origin); continue;
+      }
       (p.words || []).forEach(w => add(src, word(w, src)));
       (p.phrases || []).forEach(f => add(src, { ...word({ ...f, type: 'phrase' }, src), when: f.when_he }));
       [...(p.phrases || []), ...(p.text || []), ...(p.words || []).flatMap(w => w.examples || [])].filter(x => okSent(x.en)).forEach(x => add(src, sent(x, src)));
-      (p.grammar || []).forEach((g, i) => (g.exercises || []).length && add(src, { id: `r:${src}/${i}`, kind: 'rule', en: g.title_en || '', he: g.title_he, explain: g.explain_he, list: g.exercises }));
-      tale(src, 'text', p);
+      (p.grammar || []).forEach((g, i) => (g.exercises || []).length && add(src, { id: `r:${p.origin || src}/${i}`, kind: 'rule', en: g.title_en || '', he: g.title_he, explain: g.explain_he, list: g.exercises }));
+      tale(src, 'text', p, undefined, p.origin);
     }
     return { items, stages, sources, topics: base.topics || [], word: en => kwPic.get(norm(en)) };
   }
@@ -188,7 +239,8 @@
   };
 
   /* ---- מה זמין ללומד ---- */
-  const focusOf = kid => Object.keys(kid.packs || {}).filter(p => kid.packs[p].focus);
+  const live = kid => Object.keys(kid.packs || {}).filter(p => !kid.packs[p].paused); // פריט מושהה לא מתורגל
+  const focusOf = kid => live(kid).filter(p => kid.packs[p].focus);
   const examOf = kid => focusOf(kid).filter(p => kid.packs[p].exam);
   // בהכנה למבחן: כמה דחוף לחזור על הפריט. עולה עם הזמן שעבר, ומהר יותר אחרי טעויות. מה שנרכש ממשיך לחזור
   const urge = (x, count) => !x ? 1e9 : (count - x.at + 1) * (1 + 2 * x.last20.slice(-5).filter(o => !o).length + (x.lastOk ? 0 : 3));
@@ -199,9 +251,9 @@
     return out;
   }
   function talesFor(cx, g) { // בלי משחק: כל מה שפתוח בקריאה או בשמיעה
-    const { ix, kid, an } = cx, f = focusOf(kid).filter(p => ix.sources[p]?.tales.length);
+    const { ix, kid, an } = cx, ex = examOf(kid).filter(p => ix.sources[p]?.tales.length), f = ex.length ? ex : focusOf(kid).filter(p => ix.sources[p]?.tales.length);
     let list = f.flatMap(p => ix.sources[p].tales);
-    if (!list.length) list = Object.keys(kid.packs || {}).filter(p => ix.sources[p]).flatMap(p => ix.sources[p].tales);
+    if (!list.length) list = live(kid).filter(p => ix.sources[p]).flatMap(p => ix.sources[p].tales);
     const now = g ? an.stage[GAMES[g].s].n : Math.max(an.stage.r.n, an.stage.l.n);
     if (!f.length) list = [...list, ...ix.sources.base.tales.filter(t => t.stage <= now)];
     return [...list].sort((a, b) => (an.tales[a.key] || '').localeCompare(an.tales[b.key] || '') || (b.stage || 99) - (a.stage || 99)); // קודם מה שעוד לא נקרא, ומהשלב הנוכחי
@@ -243,7 +295,7 @@
       take(all('learn'), n - 2); take(all('fresh'), n); take(all('due'), 2); take(all('did'), n);
     }
     if (got.length < n) {
-      const srcs = f.length ? ['base'] : ['base', ...Object.keys(kid.packs || {}).filter(p => ix.sources[p])];
+      const srcs = f.length ? ['base'] : ['base', ...live(kid).filter(p => ix.sources[p])];
       const q = srcs.map(p => split(cx, p, s, g)), all = k => weave(q.map(x => x[k]));
       const learn = all('learn'), busy = learn.length + all('did').length;
       if (!f.length && g === 'gap') { const due = i => i[0] === 'r' && !cx.an.rec.r.get(i)?.ever; take([...q[0].learn, ...q[0].did, ...q[0].fresh, ...q[0].rest].filter(due), 5); } // כללי הדקדוק נלמדים רק כאן, ובלעדיהם אין מעבר שלב
@@ -259,7 +311,7 @@
     const met = i => g === 'fix' ? m.has(i) : s === 'w' ? m.get(i)?.ok : 'rwl'.split('').some(z => an.rec[z].get(i)?.ok);
     const rank = i => { const x = m.get(i); return !x ? 1 : !x.done ? (x.lastOk && x.last === cx.today ? 2 : 0) : lack(x, cx.today, an.count) ? 1 : 3; }, age = i => m.get(i)?.at || 0;
     const from = (srcs, exam) => { const ids = uniq(srcs.flatMap(p => ix.sources[p].items)).filter(i => can(ix.items.get(i), g) && met(i)); return mix(ids).sort(exam ? (a, b) => urge(m.get(b), an.count) - urge(m.get(a), an.count) : (a, b) => rank(a) - rank(b) || age(a) - age(b)); };
-    return uniq([...from(ex, 1), ...from(f), ...from(['base', ...Object.keys(kid.packs || {}).filter(p => ix.sources[p])])]).slice(0, n).map(i => ix.items.get(i));
+    return uniq([...from(ex, 1), ...from(f), ...from(['base', ...live(kid).filter(p => ix.sources[p])])]).slice(0, n).map(i => ix.items.get(i));
   }
   function sorts(cx) { // שלושה סלים שלא קרובים מדי זה לזה, ומילים מעורבבות מכולם
     const { topics } = cx.ix, all = known(cx, 'sort', 400), by = topics.map(t => ({ t, l: all.filter(i => i.topic === t.id) })).filter(x => x.l.length > 1), top = all.slice(0, 40), got = [];
@@ -279,7 +331,7 @@
       if (g === 'story' || g === 'tale') return talesFor(cx, g).length > 0;
       if (g === 'sort') return !!sorts(cx); if (g === 'mem') return !!cards(cx); if (KNOWN[g]) return known(cx, g, KNOWN[g]).length >= KNOWN[g];
       const need = g === 'pairs' ? 4 : g === 'pop' ? 5 : ['sent', 'gap', 'mean', 'echo'].includes(g) ? 3 : 2;
-      return [...focusOf(kid), 'base', ...Object.keys(kid.packs || {})].some(p => pool(cx, p, s, g).length >= need) && (!['gap', 'sent', 'mean', 'echo'].includes(g) || pick(cx, g).length >= need);
+      return [...focusOf(kid), 'base', ...live(kid)].some(p => pool(cx, p, s, g).length >= need) && (!['gap', 'sent', 'mean', 'echo'].includes(g) || pick(cx, g).length >= need);
     });
   }
   function best(cx, games, log) { // ההצעה הראשית: מיומנות שלא תורגלה לאחרונה, ובה המשחק שחיכה הכי הרבה, וסיפור כשיש מיקוד בסיפור
@@ -329,6 +381,7 @@
     }
     if (it.kind === 'quest') {
       if (it.events) return { ...q, type: 'order', title: 'מה קרה קודם?', tokens: it.events.map(e => e.en), hes: it.events.map(e => e.he), ans: it.events.map(e => e.en).join(' / ') };
+      if (it.blank) return { ...q, type: 'choice', title: 'איזו מילה הייתה במשפט?', gap: it.blank.en, he: undefined, say: plain(it.blank.en), ans: it.blank.ans, en: plain(it.blank.en), opts: mix([it.blank.ans, ...mix(it.blank.wrong).slice(0, 3)]).map(v => ({ v, en: v })), from: it.from };
       if (it.tf) return { ...q, type: 'choice', title: 'נכון או לא נכון?', ask: it.tf.en, askHe: it.tf.he, why: it.tf.why_he, ans: it.tf.true ? 'True' : 'False', opts: [{ v: 'True', he: 'נכון' }, { v: 'False', he: 'לא נכון' }], from: it.from };
       return { ...q, type: 'choice', ask: it.q.ask.en, askHe: it.q.ask.he, why: it.q.why_he, ans: it.q.answer.en, wide: 1, opts: mix([it.q.answer, ...it.q.wrong]).map(o => ({ v: o.en, en: o.en, tip: o.he })), from: it.from };
     }
@@ -441,5 +494,5 @@
       if (ids.length) out[s] = { of: ids.length, done: ids.filter(i => an.rec[s].get(i)?.done).length, seen: ids.filter(i => an.rec[s].has(i)).length };
     } return out;
   }
-  return { GAMES, SKILLS, T, wordId, words, suggest, parse, index, analyze, pick, pool, open, best, ask, pairs, cards, known, sorts, round, cross, final, talesFor, hard, packProgress, others, mix, uniq, plain, norm, focusOf, examOf, urge, status, can, near };
+  return { GAMES, SKILLS, T, wordId, words, suggest, parse, index, analyze, pick, pool, open, best, ask, pairs, cards, known, sorts, round, cross, final, talesFor, hard, packProgress, others, mix, uniq, plain, norm, focusOf, examOf, live, cut, forms, blanks, textWords, urge, status, can, near };
 });
