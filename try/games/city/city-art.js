@@ -12,7 +12,7 @@ const CityArt = (() => {
   // הקבצים ב-art/ וב-pics.js נוצרים בכלים שב-tools/city. חפץ שאין לו ציור לא מופיע, וציור שעוד לא נטען מופיע כשהוא מגיע.
   const art = {}, waits = new Set(); let loaded = 0;
   const get1 = n => { if (!art[n] && (n === 'ground' || CITY_PICS[n])) { const i = new Image(); art[n] = { i, ok: false }; i.onload = () => { art[n].ok = true; loaded++; waits.forEach(f => f()); }; i.src = `art/${n}.webp`; } return art[n]; };
-  const load = () => { for (const n of ['ground', ...Object.keys(CITY_PICS)]) if (!/^(scene|market|stall-|child)/.test(n)) get1(n); };
+  const load = () => { for (const n of ['ground', ...Object.keys(CITY_PICS)]) if (!/^(scene|market|stall-|child|stage|bell)/.test(n)) get1(n); };
   const has = n => art[n]?.ok && CITY_PICS[n];
   // מניח ציור כך שהנקודה ax, ay שבו (בין אפס לאחת) יושבת ב-x, y
   const put = (c, n, x, y, w, ax = .5, ay = 1) => { const P = has(n); if (P) c.drawImage(art[n].i, x - w * ax, y - w * P[1] / P[0] * ay, w, w * P[1] / P[0]); return P; };
@@ -67,7 +67,7 @@ const CityArt = (() => {
     const [k, off] = pose(w.n, w.gone), p = P(w.u); return { k, x: p[0] + (b[0] - a[0]) / long * off * .5, y: p[1] + (b[1] - a[1]) / long * off * .5, key: w.u + lane(w.east, w.u, st) };
   }
   // גברת גולד מצוירת עם הבן שלה. בתמונה קטנה רואים רק אותה
-  const CLOSE = { gold: [0, .63] };
+  const CLOSE = { gold: [0, .63], toby: [.06, .5] };
   function portrait(cv, name, t = 0) {
     const who = whoIs(name), k = Math.min(3, Math.max(2, devicePixelRatio || 1)), w = cv.clientWidth || 150, h = cv.clientHeight || 170, P = has(who); if (cv.width !== w * k) { cv.width = w * k; cv.height = h * k; } const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, w, h);
     if (!P) { get1(who)?.i.addEventListener('load', () => cv.isConnected && portrait(cv, name, t), { once: true }); return; }

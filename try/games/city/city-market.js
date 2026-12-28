@@ -61,6 +61,8 @@
     { he: 'מנורה', no: 'בבית עדיין יהיה חשוך.', en: ['It is dark in my house.', 'My room is very dark, and I cannot read at night.', 'I start a new book every evening, but after the sun goes down I cannot see the words.'] }, { he: 'שמיכה', no: 'הלילה יהיה קר בלי זה.', en: ['I am cold at night.', 'My bed is good, but I am always cold at night.', 'I sleep in my coat, and I still wake up in the middle of the night because of the cold.'] }
   ];
 
+  const PICS = ['chair', 'water', 'basket', 'umbrella', 'map', 'toy', 'lamp', 'blanket']; // הציור של כל אחד מהדברים שב-NEED, לפי הסדר
+
   /* ---- אבודים בקהל ---- */
   const KIDS = [
     { he: 'ילד בחולצה כחולה עם כדור', key: ['ball', 'ball', 'throwing'], en: ['He has a blue shirt and a ball.', 'He is wearing a blue shirt, and he is holding a ball.', 'He never leaves the house without something he can throw.'] }, { he: 'ילד במעיל חום עם ספר', key: ['book', 'book', 'reads'], en: ['He has a brown coat and a book.', 'He is wearing a brown coat and a hat, and he has a book.', 'He probably does not know that he is lost, because he reads even when he walks.'] },
@@ -103,7 +105,7 @@
       for (;;) { const L = shuf(r, [...Object.keys(STALLS), null, null, null, null]), stalls = Object.keys(STALLS).map(id => { const i = L.indexOf(id), near = L.filter((x, j) => x && side(i, j)), rest = Object.keys(STALLS).filter(x => x !== id && !near.includes(x)), all = [...(ZONE[i] === 'side' ? [] : [{ t: 'near', x: ZONE[i] }]), ...near.map(x => ({ t: 'by', x })), ...rest.map(x => ({ t: 'apart', x })), ...['gate', 'well', 'tower'].filter(x => x !== ZONE[i]).map(x => ({ t: 'far', x }))]; return { id, who: STALLS[id].who, wishes: shuf(r, all).slice(0, 1 + (r() < .6)) }; }), c = { k, stalls }, n = layouts.filter(l => !unhappy(c, l).length).length;
         if (n > 24 || new Set(stalls.flatMap(s => s.wishes.map(w => w.t))).size < 3) continue; for (const s of stalls) s.en = s.wishes.map(w => e(WISH[w.t](STALLS[w.x]?.en || w.x))); return { ...c, ways: n, sample: L }; }
     }
-    if (k === 'need') { const N = shuf(r, NEED).slice(0, 5); return { k, rounds: N.map((n, i) => { const o = shuf(r, [n, ...shuf(r, NEED.filter(x => x !== n)).slice(0, 2)]); return { en: e(n.en), look: (d + i) % 6, opts: o.map(x => x.he), right: o.indexOf(n), no: n.no }; }) }; }
+    if (k === 'need') { const N = shuf(r, NEED).slice(0, 5); return { k, rounds: N.map((n, i) => { const o = shuf(r, [n, ...shuf(r, NEED.filter(x => x !== n)).slice(0, 2)]); return { en: e(n.en), look: (d + i) % 6, opts: o.map(x => x.he), pics: o.map(x => PICS[NEED.indexOf(x)]), right: o.indexOf(n), no: n.no }; }) }; }
     if (k === 'spy') { if (d <= STORY.length) return { k, people: shuf(r, LABEL.suspects), who: 'toby', clues: LABEL.saw.map(([is, t], i) => ({ en: e(t), is, who: ['gold', 'ben', 'dan'][i] })) }; const who = Math.floor(r() * 6), W = shuf(r, WITNESS), [he, ok] = from(r, LOSS); return { k, people: shuf(r, [0, 1, 2, 3, 4, 5]), who, he, ok, clues: CASE[who].map((c, i) => ({ en: e(SAW[c][1]), is: SAW[c][0], who: W[i] })) }; }
     if (k === 'storm') { const g = shuf(r, Object.keys(RAIN)), bad = g.slice(0, 3); return { k, save: 3, goods: shuf(r, g).map(x => ({ g: x, he: SAVED[x], who: OWNER[x], bad: bad.includes(x), en: e(RAIN[x][bad.includes(x) ? 0 : 1]) })) }; }
     if (k === 'lost') return { k, rounds: shuf(r, KIDS.map((_, i) => i)).slice(0, 3).map(i => ({ kid: i, en: e(KIDS[i].en), key: KIDS[i].key[h - 1] })) };
