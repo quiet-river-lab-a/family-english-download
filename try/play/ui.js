@@ -53,7 +53,7 @@ function webState() {
 }
 const webSet = () => { const s = P.B || {}; return `<div class="cols"><section class="card"><h2>החיבור לגוגל דרייב</h2>${s.demo ? '<p>בדוגמה אין חיבור לחשבון.</p>' : `<p>${s.last ? `סונכרן: ${esc(when(s.last))}` : 'עוד לא סונכרן'}</p><p class="sel en" style="display:block;margin:10px 0">${esc(s.email)}</p>`}<p>שינוי שנעשה כאן נשמר מיד בדרייב. המחשב של הילדים מקבל אותו כשהתוכנה פתוחה ויש רשת, בדרך כלל תוך כמה דקות. גם ההתקדמות שמוצגת כאן מעודכנת לפי הסנכרון האחרון של המחשב.</p><div class="acts" style="margin:14px 0 0">${s.demo ? '' : '<button class="sub" data-a="websync">סנכרון עכשיו</button><button class="sub" data-a="webleave">יציאה מהחשבון</button>'}</div></section>
 <section class="card"><h2>קוד ההורים</h2><p>הקוד משותף לדף ולתוכנה. החלפה שלו יוצרת גם קוד חדש לשעת הצורך</p><div class="acts" style="margin:14px 0 0"><button class="sub" data-a="newcode">החלפת הקוד</button></div></section>
-<section class="card"><h2>על הדף</h2><p>אנגלית למשפחה בדפדפן, גרסה ${esc(P.D.version)}. הדף מתחבר ישירות לדרייב של המשפחה, בלי שרת באמצע. הנתונים של הילדים נמצאים בזיכרון רק כל עוד הדף פתוח. תשובות של ילד שלומד כאן נכתבות במחשב רק עד שהן נשמרות בדרייב.</p></section></div>`; };
+${goneCard()}<section class="card"><h2>על הדף</h2><p>אנגלית למשפחה בדפדפן, גרסה ${esc(P.D.version)}. הדף מתחבר ישירות לדרייב של המשפחה, בלי שרת באמצע. הנתונים של הילדים נמצאים בזיכרון רק כל עוד הדף פתוח. תשובות של ילד שלומד כאן נכתבות במחשב רק עד שהן נשמרות בדרייב.</p></section></div>`; };
 // חזרה לדף אחרי זמן מה, וכל כמה דקות: מביאים את מה שהתחדש, בלי להפריע למי שבאמצע פעולה
 async function webFresh() {
   const s = api.web.state(); if (s.demo || !s.on || s.again || document.hidden && !s.dirty) return webState();
