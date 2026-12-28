@@ -12,7 +12,7 @@ const Big = (() => {
   const main = () => [...'rlw'].find(s => me.kid.skills[s]) || 'r', state = id => Learn.stateOf(me.cx, main(), id);
   function item(it) {
     const at = Learn.live(me.kid).filter(p => me.ix.sources[p]?.items.includes(it.id)), k = me.kid.packs, exam = at.find(p => k[p].focus && k[p].exam), focus = at.find(p => k[p].focus), src = exam || focus || at[0] || 'base';
-    return { id: it.id, en: it.en, he: it.he, kind: it.kind, type: it.kind === 'word' ? it.id.split('|')[1] : undefined, stage: it.stage, state: state(it.id), from: exam ? 'exam' : focus ? 'focus' : at.length ? 'active' : 'base', src };
+    return { id: it.id, en: it.en, he: it.he, kind: it.kind, type: it.kind === 'word' ? it.id.split('|')[1] : undefined, stage: it.stage, state: state(it.id), from: exam ? 'exam' : focus ? 'focus' : at.length ? 'active' : 'base', src, list: it.kind === 'rule' ? it.list?.slice(0, 8).map(x => ({ en: x.en, he: x.he, wrong: x.wrong })) : undefined }; // list: דוגמאות של כלל, והמילה הנכונה בסוגריים מרובעים
   }
   function words() { // כל מה ששייך לילד עכשיו: המסלול עד שלב אחד קדימה, מה שכבר נפגש, ומה שההורה שייך
     const top = Math.max(...Object.values(stage())) + 1, met = i => [...'rlw'].some(s => me.an.rec[s].has(i)), ids = new Set(Learn.live(me.kid).flatMap(p => me.ix.sources[p]?.items || [])); for (const i of me.ix.sources.base.items) if (me.ix.items.get(i).stage <= top || met(i)) ids.add(i);
