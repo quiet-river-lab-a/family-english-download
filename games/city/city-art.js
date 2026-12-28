@@ -9,9 +9,9 @@ const CityArt = (() => {
   const oval = (c, x, y, w, h, fill) => { c.fillStyle = fill; c.beginPath(); c.ellipse(x, y, w, h, 0, 0, 7); c.fill(); };
 
   /* ---- הציורים ---- */
-  // הקבצים ב-city/ וב-pics.js נוצרים בכלים שב-tools/city. חפץ שאין לו ציור לא מופיע, וציור שעוד לא נטען מופיע כשהוא מגיע.
+  // הקבצים ב-art/ וב-pics.js נוצרים בכלים שב-tools/city. חפץ שאין לו ציור לא מופיע, וציור שעוד לא נטען מופיע כשהוא מגיע.
   const art = {}, waits = new Set(); let loaded = 0;
-  const get1 = n => { if (!art[n] && (n === 'ground' || CITY_PICS[n])) { const i = new Image(); art[n] = { i, ok: false }; i.onload = () => { art[n].ok = true; loaded++; waits.forEach(f => f()); }; i.src = `city/${n}.webp`; } return art[n]; };
+  const get1 = n => { if (!art[n] && (n === 'ground' || CITY_PICS[n])) { const i = new Image(); art[n] = { i, ok: false }; i.onload = () => { art[n].ok = true; loaded++; waits.forEach(f => f()); }; i.src = `art/${n}.webp`; } return art[n]; };
   const load = () => { for (const n of ['ground', ...Object.keys(CITY_PICS)]) if (!n.startsWith('scene')) get1(n); };
   const has = n => art[n]?.ok && CITY_PICS[n];
   // מניח ציור כך שהנקודה ax, ay שבו (בין אפס לאחת) יושבת ב-x, y
@@ -74,7 +74,7 @@ const CityArt = (() => {
     const [a, z] = w < 150 && CLOSE[who] || [0, 1], sw = P[0] * (z - a), q = Math.max(w / sw, Math.min(h / P[1], w / sw)), sh = Math.min(P[1], h / q); c.imageSmoothingQuality = 'high'; c.drawImage(art[who].i, P[0] * a, 0, sw, sh, 0, h - sh * q, w, sh * q);
   }
   // סמל של סחורה: ציור בשם g- והמזהה שלה. רהיט בלי צבע מופיע בלבן
-  const icon = id => `city/g-${CITY_PICS['g-' + id] ? id : id + '.white'}.webp`;
+  const icon = id => `art/g-${CITY_PICS['g-' + id] ? id : id + '.white'}.webp`;
 
   /* ---- הקנבס שזז ---- */
   // המצלמה: גוררים את הרחוב, ומתקרבים בגלגלת או בכפתורים. בשיחה היא נוסעת לבד למקום שבו מדברים (get().look).
@@ -137,5 +137,5 @@ const CityArt = (() => {
     const ro = new ResizeObserver(() => { fit(); draw(last / 1000 || 0, 0); }), stop = () => { dead = true; cancelAnimationFrame(raf); ro.disconnect(); waits.delete(fresh); }, fresh = () => { for (const n in cups) delete cups[n]; draw(last / 1000 || 0, 0); }; waits.add(fresh); ro.observe(el); fit(); draw(0, 0); raf = requestAnimationFrame(frame);
     return { stop, fit, zoom, redraw() { key = ''; draw(last / 1000 || 0, 0); }, get eco() { return eco; } };
   }
-  return { stage, portrait, pose, lane, stroll, walkers, iso, icon, scene: n => CITY_PICS['scene-' + n] ? `city/scene-${n}.webp` : '', SPOTS };
+  return { stage, portrait, pose, lane, stroll, walkers, iso, icon, scene: n => CITY_PICS['scene-' + n] ? `art/scene-${n}.webp` : '', SPOTS };
 })();

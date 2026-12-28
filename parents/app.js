@@ -81,6 +81,7 @@ async function enter(id, code) {
   let sound = true; try { sound = localStorage['sound-' + id] !== '0'; } catch { /* ברירת מחדל */ } stale = 0;
   me = { ...r, sound, ix: Learn.index(BASE, r.packs) }; think(); home(); return true;
 }
+const keepSound = () => { try { localStorage['sound-' + me.kid.id] = me.sound ? '1' : '0'; } catch { /* נשמר רק עד היציאה */ } };
 // ההורה שינה משהו ממכשיר אחר בזמן שהילד בפנים. נטען במסך הבית, לא באמצע משחק
 function renew() { stale = 0; const m = me; call('mine').then(r => { if (me !== m || G) return stale = 1; Object.assign(me, r, { ix: Learn.index(BASE, r.packs) }); home(); }).catch(() => {}); }
 function think() { me.an = Learn.analyze(me.log, me.ix); me.cx = { ix: me.ix, an: me.an, kid: me.kid, today: today(), sound: me.sound, usedEx: me.cx?.usedEx, bins: me.cx?.bins }; }
@@ -122,7 +123,7 @@ function home() {
   const ws = Learn.uniq([...'rlw'].flatMap(s => [...me.an.rec[s].values()]).filter(x => x.ok && x.id[0] === 'w' && me.ix.items.has(x.id)).sort((a, b) => b.at - a.at), x => x.id);
   scrollTo(0, 0); app.innerHTML = `<main class="scene kid">${land}<div class="wrap"><div class="top"><span class="av">${faceOf(k)}</span><h1>שלום, ${esc(k.name)}</h1>${api.web ? '<button class="pill" id="saved" data-a="websync" role="status"></button>' : ''}<button class="pill ${me.sound ? '' : 'off'}" data-a="sound" aria-pressed="${me.sound}">${me.sound ? 'הקול פועל' : 'משחקים בשקט'}</button>${me.sound && api.myVoice ? `<button class="pill mine" data-a="voices">${pic(Voices.voice(mine().v).fig)}הקול שלי</button>` : ''}<button class="pill" data-a="out">החלפת משתמש</button></div>
 ${open.length < 9 ? `<div class="tiles n${Math.min(open.length - 1, 4)}">${boss}${hero ? tile(hero, 1) : ''}${open.filter(g => g !== hero).map(g => tile(g)).join('')}</div>`
-    : `<div class="tiles n1">${boss}${tile(hero, 1)}</div>${Object.entries({ r: 'קוראים', l: 'מקשיבים', w: 'כותבים' }).map(([s, n]) => [n, open.filter(g => g !== hero && GAMES[g].s === s)]).filter(x => x[1].length).map(([n, l]) => `<h2 class="kind">${n}</h2><div class="tiles small">${l.map(g => tile(g)).join('')}</div>`).join('')}`}${typeof CityGame !== 'undefined' && k.skills.r ? CityGame.tile() : ''}
+    : `<div class="tiles n1">${boss}${tile(hero, 1)}</div>${Object.entries({ r: 'קוראים', l: 'מקשיבים', w: 'כותבים' }).map(([s, n]) => [n, open.filter(g => g !== hero && GAMES[g].s === s)]).filter(x => x[1].length).map(([n, l]) => `<h2 class="kind">${n}</h2><div class="tiles small">${l.map(g => tile(g)).join('')}</div>`).join('')}`}${(me.games || []).filter(Big.fits).map(Big.tile).join('')}
 <section class="shelf"><h2>האוסף שלי${ws.length ? `, ${ws.length} עד עכשיו` : ''}</h2>${ws.length ? `<ul>${ws.slice(0, 24).map(x => { const i = me.ix.items.get(x.id); return `<li><button data-a="word" data-v="${esc(i.id)}">${itemPic(i) || `<span class="txtw">${esc(i.he)}</span>`}<b class="en">${esc(i.en)}</b></button></li>`; }).join('')}</ul>` : '<p>כל מילה שתופסים במשחק נכנסת לכאן</p>'}</section></div></main>`; if (api.web) webState();
 }
 
@@ -337,7 +338,7 @@ async function parent(keep) {
   for (const k of D.kids) k.has = Object.keys(k.packs).concat(k.old || []); if (P.tab === 'set') P.B = await call('backupInfo');
   if (P.tab === 'kids' && P.cur) { const r = await call('kidLog', P.cur), ix = Learn.index(BASE, r.packs), an = Learn.analyze(r.log, ix); P.see = { ...r, ix, an }; }
   const t = (v, n) => `<button role="tab" data-a="tab" data-v="${v}" aria-selected="${P.tab === v}">${n}</button>`;
-  scrollTo(0, 0); app.innerHTML = `<main class="par" style="height:100%;overflow:auto"><header class="bar"><div class="wrap"><div class="top"><h1>אזור ההורים</h1>${api.web ? '<button class="pill" id="saved" data-a="websync" role="status"></button>' : ''}<button class="pill" data-a="out">יציאה</button></div><div class="tabs" role="tablist">${t('kids', 'הילדים')}${t('lib', 'הספרייה')}${t('set', 'הגדרות')}</div></div></header><div class="body"><div class="wrap"><div id="upnew"></div>${P.tab === 'kids' ? kidsTab() : P.tab === 'lib' ? libTab() : api.web ? webSet() : setTab()}</div></div></main>`; drawUpd(); $$('.wbox').forEach(siftBox); if ($('#lfind')) siftLib(); drawWords(); if (api.web) webState(); if (keep) app.firstChild.scrollTop = y;
+  scrollTo(0, 0); app.innerHTML = `<main class="par" style="height:100%;overflow:auto"><header class="bar"><div class="wrap"><div class="top"><h1>אזור ההורים</h1>${api.web ? '<button class="pill" id="saved" data-a="websync" role="status"></button>' : ''}<button class="pill" data-a="out">יציאה</button></div><div class="tabs" role="tablist">${t('kids', 'הילדים')}${t('lib', 'הספרייה')}${t('set', 'הגדרות')}</div></div></header><div class="body"><div class="wrap"><div id="upnew"></div>${P.tab === 'kids' ? kidsTab() : P.tab === 'lib' ? libTab() : api.web ? webSet() : setTab()}</div></div></main>`; drawUpd(); if ($('#games')) drawGames(1); $$('.wbox').forEach(siftBox); if ($('#lfind')) siftLib(); drawWords(); if (api.web) webState(); if (keep) app.firstChild.scrollTop = y;
 }
 /* כל תוכן הוא פריט בספרייה, ולכל שיוך של פריט לילד יש מצב */
 const STATE = { active: 'פעיל', focus: 'מיקוד', exam: 'הכנה למבחן', paused: 'מושהה' }, TYPE = { words: ['רשימת מילים', 'רשימות מילים'], read: ['סיפור או אנסין', 'סיפורים ואנסינים'], more: ['נושא או דקדוק', 'נושאים ודקדוק'] };
@@ -516,7 +517,22 @@ function updCard() { // בלי רשת הכרטיס רק מסביר, ולא מפ�
 async function seeUpd() { if (api.web || !($('#doornote') || P)) return; try { if (!await call('hasUpdate')) return; const e = $('#doornote'); if (e) e.textContent = 'יש עדכון לתוכנה'; if (P && !P.upd?.info) { const u = await call('updateState'); if (P) { P.upd = u; drawUpd(); } } } catch { /* ננסה שוב בפעם הבאה */ } }
 setInterval(seeUpd, 5000);
 let updTimer; function drawUpd() { clearTimeout(updTimer); const n = $('#upnew'), e = $('#upd'); if (n) n.innerHTML = P?.upd?.info && P.tab !== 'set' ? '<section class="card upbar"><p><b>יש גרסה חדשה של התוכנה</b></p><button class="sub" data-a="tab" data-v="set">לפרטים</button></section>' : ''; if (!e) return; e.innerHTML = updCard(); if (['loading', 'checking'].includes(P?.upd?.step)) updTimer = setTimeout(() => run(async () => { if (!P) return; P.upd = await call('updateState'); drawUpd(); }), 700); }
-const setTab = () => `<div class="cols">${backCard()}<section class="card"><h2>עדכון התוכנה</h2><div id="upd"></div></section><section class="card"><h2>קוד ההורים</h2><p>החלפת הקוד יוצרת גם קוד חדש לשעת הצורך</p><div class="acts" style="margin:14px 0 0"><button class="sub" data-a="newcode">החלפת הקוד</button></div></section>
+/* ---------- משחקים במחשב הזה ---------- */
+const GERR = { disk: 'אין מספיק מקום פנוי במחשב. אפשר לפנות מקום ולנסות שוב.', damaged: 'הקובץ שירד לא היה תקין. אפשר לנסות שוב.', locked: 'המחשב לא אפשר לשמור את הקבצים. כדאי לסגור תוכנות אחרות ולנסות שוב.', offline: 'ההורדה נעצרה כי אין חיבור לרשת. היא תמשיך לבד מאותה נקודה.' };
+function gameRow(g) {
+  const b = (a, t, main) => `<button class="${main ? 'main' : 'sub'}" data-a="${a}" data-v="${esc(g.id)}">${t}</button>`, part = g.state === 'none' && g.done > 0 && g.done < g.size, drop = b('gdrop', 'הסרה'), down = g.need ? `הורדה של ${mega(g.need)} מגה` : 'הקבצים כבר במחשב, ואין צורך בהורדה';
+  const say = { none: part ? `ההורדה נעצרה אחרי ${mega(g.done)} מתוך ${mega(g.size)} מגה` : `לא מותקן. ${down}`, loading: `${g.need ? 'יורד' : 'מתקין'} עכשיו, ${Math.floor(g.done / g.size * 100)} אחוז`, ready: `מותקן, ותופס ${mega(g.used)} מגה`, update: `מותקן, ותופס ${mega(g.used)} מגה. יש גרסה חדשה, ${down}`, app: 'כדי להתקין את המשחק הזה צריך קודם לעדכן את התוכנה' }[g.state];
+  const acts = { none: b('gload', part ? 'להמשיך את ההורדה' : 'התקנה', 1), loading: b('gstop', 'עצירה'), ready: drop, update: b('gload', 'עדכון', 1) + drop, app: '' }[g.state];
+  return `<article class="gm"><img alt="" src="gamepic/${esc(g.id)}?${esc(g.version)}"><div><h3>${esc(g.name)}</h3><p>${esc(g.about)}</p><p class="gst">${say}</p>${g.state === 'loading' ? `<div class="meter"><div><i style="width:${Math.floor(g.done / g.size * 100)}%"></i></div></div>` : ''}${g.error ? `<p class="err" style="min-height:0">${GERR[g.error] || GERR.offline}</p>` : ''}<div class="acts">${acts}</div></div></article>`;
+}
+let gamesTimer; async function drawGames(fresh) {
+  clearTimeout(gamesTimer); if (!$('#games')) return; if (fresh || !P.games) { try { P.games = await call('gamesView'); } catch (e) { const x = $('#games'); if (x) x.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; } } const e = $('#games'), v = P?.games; if (!e || !v) return;
+  const on = document.activeElement?.closest?.('#games [data-a]'), was = on && [on.dataset.a, on.dataset.v];
+  e.innerHTML = `${v.free === null ? '' : `<p>מקום פנוי במחשב: ${v.free >= 1e10 ? `${Math.floor(v.free / 1e9)} ג׳יגה` : `${mega(v.free)} מגה`}</p>`}${v.list.map(gameRow).join('') || '<p>אין כרגע משחקים להתקנה</p>'}${v.offline ? '<p>אין חיבור לרשת, ולכן ייתכן שהרשימה לא מעודכנת.</p>' : ''}<div class="acts" style="margin:14px 0 0"><button class="sub" data-a="glook" ${v.looking ? 'disabled' : ''}>${v.looking ? 'בודק' : 'בדיקה אם יש חדש'}</button></div>`;
+  if (was) $$('#games [data-a]').find(b => b.dataset.a === was[0] && b.dataset.v === was[1])?.focus();
+  if (v.looking || v.list.some(g => g.state === 'loading')) gamesTimer = setTimeout(() => run(() => drawGames(1)), 700);
+}
+const setTab = () => `<div class="cols">${api.gamesView ? '<section class="card gcard"><h2>משחקים במחשב הזה</h2><p>משחקים גדולים עם עולם וסיפור. מה שמתקינים כאן מופיע אצל כל הילדים שהמשחק מתאים להם, במחשב הזה בלבד. שאר המשחקים תמיד נמצאים בתוכנה.</p><div id="games"></div></section>' : ''}${backCard()}<section class="card"><h2>עדכון התוכנה</h2><div id="upd"></div></section><section class="card"><h2>קוד ההורים</h2><p>החלפת הקוד יוצרת גם קוד חדש לשעת הצורך</p><div class="acts" style="margin:14px 0 0"><button class="sub" data-a="newcode">החלפת הקוד</button></div></section>
 <section class="card"><h2>הנתונים במחשב</h2><p>כאן נשמרים הילדים, התשובות והחבילות. העותק הזה מלא ונשאר תמיד במחשב, גם כשיש גיבוי.</p><p class="sel en" style="display:block;margin:10px 0">${esc(P.D.dir)}</p><button class="sub" data-a="folder">פתיחת התיקייה</button></section>
 <section class="card"><h2>על התוכנה</h2><p>אנגלית למשפחה, גרסה ${esc(P.D.version)}. הלמידה עובדת בלי רשת. כשיש רשת, התוכנה בודקת אם יצאה גרסה חדשה. מידע על המשפחה יוצא מהמחשב רק לגיבוי, בחשבון הגוגל שבחרתם.</p><p style="font-size:14px">הציורים של המילים הם מאוסף Fluent Emoji של מיקרוסופט, ברישיון פתוח. הקול נוצר במחשב, על בסיס הקלטות של מתנדבים באתר LibriVox, שהן נחלת הכלל. הרישיונות נמצאים בתיקיית התוכנה.</p></section></div>`;
 const box = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); }, close = '<button class="sub" data-a="close">ביטול</button>';
@@ -566,7 +582,9 @@ const act = {
   async nolink() { dlg.oncancel = null; await call('backupCancel'); dlg.close(); },
   async backnow() { const b = $('[data-a="backnow"]'); b.disabled = true; b.textContent = 'מגבה'; const r = await call('backupNow'); await parent(1); toast(r.error || 'הגיבוי הושלם'); },
   unlink: () => sure('לנתק את הגיבוי?', 'שום דבר לא נמחק, לא במחשב ולא בגוגל. דברים חדשים לא יגובו עד שתתחברו שוב.', 'ניתוק', async () => { await call('backupOff'); await parent(1); }),
-  sound() { me.sound = !me.sound; try { localStorage['sound-' + me.kid.id] = me.sound ? '1' : '0'; } catch { /* נשמר רק עד היציאה */ } hush(); home(); },
+  sound() { me.sound = !me.sound; keepSound(); hush(); home(); }, big: v => Big.open(v), bigat: (v, b) => Big.open(b.dataset.g, v), bigout: () => Big.close().then(home),
+  gload: async v => { P.games = await call('gameLoad', v); drawGames(); }, gstop: async v => { P.games = await call('gameStop', v); drawGames(); }, glook: async () => { P.games = await call('gamesView', true); drawGames(); },
+  gdrop(v) { const g = P.games.list.find(x => x.id === v); sure(`להסיר את ${g.name}?`, `יתפנו ${mega(g.used)} מגה במחשב הזה. ההתקדמות של הילדים נשמרת, ואם המשחק יותקן שוב הם ימשיכו מאותו מקום.`, 'הסרה', async () => { P.games = await call('gameRemove', v); drawGames(); }); },
   voices: voicesBox, vdone: () => dlg.close(), vset: v => setVoice({ v }), sset: s => setVoice({ s }),
   game: start, boss, pick: (v, b) => pick(+v, b), tok: (v, b) => tok(b), ord: (v, b) => ord(b), pair, ear: () => ear(), slowly: () => ear(Voices.AGAIN), go: () => { hush(); next(); }, hearit: () => G.hear(), tell,
   spot: (v, b) => spot(+v, b), mend: (v, b) => mend(+v, b), abc, clue: v => clue(+v), cell, flip: (v, b) => flip(+v, b),
@@ -614,7 +632,6 @@ const act = {
   async dorep() { let o; try { o = repOpt(); } catch (e) { return $('#err').textContent = e.message; } if (await call('saveReport', o)) { dlg.close(); toast(api.web ? 'הדוח ירד למכשיר' : 'הדוח נשמר ונפתח'); } },
   async copyrep() { let o; try { o = repOpt(); } catch (e) { return $('#err').textContent = e.message; } await call('copyReport', o); dlg.close(); toast('הנתונים הועתקו, ואפשר להדביק אותם בכלי'); }
 };
-if (typeof CityGame !== 'undefined') Object.assign(act, CityGame.acts); // משחק העיר לא נמצא בדוגמה של דף ההורים
 const change = {
   skill: (v, b) => edit(P.cur, { skill: v, on: b.checked }), assign: (v, b) => edit(b.dataset.k, { pack: v, assigned: b.checked }), folder: async (v, b) => { await call('editItem', v, { folder: b.value }); await parent(1); toast('נשמר'); },
   async haspw(v, b) { const id = P.cur; if (!b.checked) return edit(id, { code: null }); b.checked = false; await edit(id, { code: await twice('סיסמה לילד') }); toast('הסיסמה נשמרה'); }
@@ -648,5 +665,5 @@ document.addEventListener('keydown', e => {
   if (e.key === ' ' && G.q?.audio && e.target.tagName !== 'BUTTON') { e.preventDefault(); ear(); }
 });
 // הגיבוי הביא משהו ממחשב אחר, או הסתיים. מסך שאפשר לרענן בלי להפריע מתעדכן
-api.onSync(s => run(async () => { if (me) { if (s.changed) { stale = 1; if (!G) renew(); } return; } if (dlg.open || G || me) return; if (P?.tab === 'set') return parent(1); if (!s.busy && s.changed && !P && $('.house')) await login(); }));
+api.onSync(s => run(async () => { if (s.games) { if (me && !G) renew(); return P?.tab === 'set' && !me ? drawGames(1) : undefined; } if (me) { if (s.changed) { stale = 1; if (Big.on) await Big.renew(); else if (!G) renew(); } return; } if (dlg.open || G || me) return; if (P?.tab === 'set') return parent(1); if (!s.busy && s.changed && !P && $('.house')) await login(); }));
 boot().catch(e => { scrollTo(0, 0); app.innerHTML = `<main class="scene login"><section class="board"><h2>התוכנה לא נטענה</h2><p>${esc(e.message)}</p></section></main>`; });

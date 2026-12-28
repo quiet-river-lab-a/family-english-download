@@ -30,7 +30,7 @@ const webAct = {
     const go = async () => { await call('out'); await api.web.leave(); another = 0; left = 1; gate(); }; let s = api.web.state(); if (s.dirty && !s.again) { toast('שומר לפני היציאה'); await api.web.refresh(); s = api.web.state(); }
     return s.dirty ? sure('לצאת בלי לשמור?', `יש תשובות או שינויים שעוד לא נשמרו בדרייב, והם יאבדו. ${s.again ? 'כדי לשמור אותם חוזרים, ולוחצים על הכפתור להתחבר שוב.' : 'כדי לשמור אותם חוזרים, ומנסים שוב כשיש רשת.'}`, 'יציאה בלי לשמור', go) : go();
   },
-  try: () => trialIn(me?.trial || 1), trystage: v => trialIn(+v), tryday: v => { me.log = me.log.filter(e => e.k !== 'city'); me.log.push({ k: 'city', i: 'save', t: new Date().toISOString(), save: JSON.stringify(cityAt(+v)) }); return act.city(); },
+  try: () => trialIn(me?.trial || 1), trystage: v => trialIn(+v),
   async websync() { const s = api.web.state(); if (s.demo) return toast('בדוגמה שום דבר לא נשמר'); if (s.again) await api.web.renew(); else await api.web.refresh(); const n = api.web.state(); if (P && !dlg.open) await parent(1); toast(n.error || 'הכול מעודכן'); }
 };
 /* ניסיון המשחקים: ילד מדומה שנבנה בזיכרון. התשובות לא יוצאות מהמסך, ו-answer ב-bridge.js לא כותב אותן */
@@ -38,14 +38,12 @@ async function trialIn(n) { const sound = me?.trial ? me.sound : true, r = await
 function trialHome() {
   const n = me.trial, st = me.an.stage; if (!me.first && [...'rwl'].some(s => st[s].n !== n || st[s].all)) return trialIn(n); me.first = 0; // עברו שלב בזמן הניסיון. השלב נקבע רק בכפתורים
   const open = Learn.open(me.cx), tile = g => { const x = GAMES[g], on = open.includes(g); return `<button class="tile ${DARK[g] ? 'dark' : ''} ${on ? '' : 'shut'}" style="--c:${COLORS[g]}" data-a="game" data-v="${g}" ${on ? '' : 'disabled'}><b>${x.n}</b><span>${on ? x.d : x.s === 'l' && !me.sound ? 'נפתח כשהקול פועל' : 'אין לו חומר בשלב הזה'}</span><span class="art" style="padding-inline:0">${sceneSvg(g)}</span></button>`; };
-  const boss = s => `<button class="tile boss" data-a="boss" data-v="${s}" ${s === 'l' && !me.sound ? 'disabled' : ''}>${pic('trophy')}<div><b>האתגר הגדול ב${SKILLS[s]}</b><span>סוף השלב, בלי לחכות שיהיו מוכנים אליו</span></div></button>`, days = typeof CityGame !== 'undefined' ? Object.keys(City.story.DAYS).length + 1 : 0;
+  const boss = s => `<button class="tile boss" data-a="boss" data-v="${s}" ${s === 'l' && !me.sound ? 'disabled' : ''}>${pic('trophy')}<div><b>האתגר הגדול ב${SKILLS[s]}</b><span>סוף השלב, בלי לחכות שיהיו מוכנים אליו</span></div></button>`, bigOne = c => `<h2 class="kind">${esc(c.name)}</h2>${Big.tile(c)}${c.trial.length > 1 ? `<section class="shelf"><h2>או לקפוץ למקום אחר</h2><div class="chipset">${c.trial.map(t => `<button class="chip" data-a="bigat" data-g="${esc(c.id)}" data-v="${esc(t.id)}">${esc(t.name)}</button>`).join('')}</div><p>המשחק נפתח במצב שמתאים למקום שנבחר. גובה האנגלית נקבע לפי השלב.</p></section>` : ''}`;
   scrollTo(0, 0); app.innerHTML = `<main class="scene kid try">${land}<div class="wrap"><div class="top"><h1>ניסיון המשחקים</h1><button class="pill ${me.sound ? '' : 'off'}" data-a="sound" aria-pressed="${me.sound}">${me.sound ? 'הקול פועל' : 'משחקים בשקט'}</button>${me.sound ? `<button class="pill mine" data-a="voices">${pic(Voices.voice(mine().v).fig)}קולות</button>` : ''}<button class="pill" data-a="out">יציאה מהניסיון</button></div>
 <section class="shelf"><h2>באיזה שלב?</h2><div class="chipset">${BASE.stages.map(s => `<button class="chip" data-a="trystage" data-v="${s.n}" aria-pressed="${s.n === n}">שלב ${s.n}, ${esc(s.name)}</button>`).join('')}</div><p>שום דבר מכאן לא נשמר, ולא משפיע על אף ילד. החלפת שלב מתחילה מחדש.</p></section>
-${days ? `<h2 class="kind">משחק העיר</h2>${CityGame.tile()}<section class="shelf"><h2>או לקפוץ ליום אחר</h2><div class="chipset">${Array.from({ length: days }, (_, i) => `<button class="chip" data-a="tryday" data-v="${i + 1}">יום ${i + 1}</button>`).join('')}</div><p>המבנים, המתכונים והכסף מותאמים ליום שנבחר. גובה האנגלית נקבע לפי השלב.</p></section>` : ''}
+${(me.games || []).map(bigOne).join('')}
 ${Object.entries({ r: 'קוראים', l: 'מקשיבים', w: 'כותבים' }).map(([s, t]) => `<h2 class="kind">${t}</h2><div class="tiles small">${Object.keys(GAMES).filter(g => GAMES[g].s === s).map(tile).join('')}</div><div class="tiles n1 bossrow">${boss(s)}</div>`).join('')}</div></main>`;
 }
-// מצב סביר של משחק העיר בתחילת היום שנבחר
-function cityAt(day) { const st = City.fresh(); st.day = day; st.built = Object.keys(City.BUILD).filter(b => City.BUILD[b].story && City.BUILD[b].day < day); st.books = Object.keys(City.RECIPES).filter(g => City.GOODS[g].day < day); st.coins = 40 + 15 * (day - 1); st.rep = 2 * (day - 1); return st; }
 const webBar = () => `<div class="webbar"><span class="en sel">${esc(api.web.state().email)}</span><button class="pill" id="saved" data-a="websync" role="status"></button><button class="pill" data-a="try">ניסיון המשחקים</button><button class="pill" data-a="webleave">יציאה ומחיקה מהמחשב הזה</button></div>`;
 // כפתור קטן בראש הדף: מה מצב השמירה, ולחיצה עליו מסנכרנת או מחדשת את הכניסה
 let told;

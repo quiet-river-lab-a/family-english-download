@@ -1,0 +1,34 @@
+/* הבסיס של הכפתורים, הגופן והחלונות, כמו בתוכנה */
+@font-face{font-family:Fredoka;font-weight:400;src:url(fonts/fredoka-hebrew-400-normal.woff2) format('woff2');unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Fredoka;font-weight:400;src:url(fonts/fredoka-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Fredoka;font-weight:500;src:url(fonts/fredoka-hebrew-500-normal.woff2) format('woff2');unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Fredoka;font-weight:500;src:url(fonts/fredoka-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Fredoka;font-weight:600;src:url(fonts/fredoka-hebrew-600-normal.woff2) format('woff2');unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Fredoka;font-weight:600;src:url(fonts/fredoka-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Fredoka;font-weight:700;src:url(fonts/fredoka-hebrew-700-normal.woff2) format('woff2');unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Fredoka;font-weight:700;src:url(fonts/fredoka-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+:root{color-scheme:light dark;
+--sky:light-dark(#79cdea,#0e2f42);--sky2:light-dark(#c9eef5,#1d5468);--ink:light-dark(#10363f,#eef8f8);
+--far:light-dark(#9bd8a0,#1c5a52);--mid:light-dark(#5dbb74,#17493f);--near:light-dark(#2f9a5b,#0f3a30);
+--paper:light-dark(#ffffff,#143c4b);--soft:light-dark(#e3f4f7,#0f2f3c);--line:light-dark(#b9dbe1,#2f6172);--mute:light-dark(#41646c,#b3d0d6);
+--teal:#0f5561;--coral:#f2684a;--sun:#ffd23f;--ok:#1d8a4e;--bad:#c43a2b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sky);color:var(--ink);font:400 17px/1.5 Fredoka,Arial,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;min-height:44px}
+:focus-visible{outline:4px solid var(--sun);outline-offset:2px;box-shadow:0 0 0 2px #10363f}
+h1,h2,h3,p{margin:0}h1{font-weight:600;font-size:clamp(32px,6vw,50px);line-height:1.05}h2{font-weight:600;font-size:23px;line-height:1.2}h3{font-weight:600;font-size:18px}
+svg{display:block;width:100%;height:auto;overflow:visible}
+.en{direction:ltr;unicode-bidi:isolate}
+.pill{background:var(--paper);color:var(--ink);border-radius:99px;padding:8px 18px;font-weight:500;flex:none}
+.next,.main{background:var(--teal);color:#fff;border-radius:99px;padding:11px 30px;font-weight:600;font-size:19px;min-height:52px}
+.ear{width:128px;height:128px;border-radius:50%;background:var(--coral);margin:12px auto;padding:30px;display:block}
+.sub{background:var(--soft);color:var(--ink);border-radius:99px;padding:8px 18px;font-weight:500;flex:none;display:inline-grid;place-items:center;min-height:44px;cursor:pointer}
+.sub:focus-within{outline:4px solid var(--sun)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+dialog{border:0;border-radius:26px;padding:22px;background:var(--paper);color:var(--ink);width:min(92vw,440px);max-height:90vh;overflow:auto}dialog::backdrop{background:#06222bb8}
+dialog .acts{margin:18px 0 0}
+#toast{position:fixed;inset:auto 16px 20px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:#10363f;color:#fff;border-radius:16px;padding:12px 20px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}#toast.on{opacity:1}
+#app{height:100%}html{user-select:none}img.a{display:block;width:100%;height:auto;aspect-ratio:1}

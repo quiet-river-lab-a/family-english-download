@@ -13,4 +13,4 @@
 .board.web a.sub{display:inline-flex;align-items:center;text-decoration:none}@media (max-width:999px){.board.web+.board.web{margin-top:0}}
 .try .shelf{margin-block:0 18px}.try .shelf button{width:auto}.try .shelf p{margin-top:10px}.try .tile:disabled{opacity:.5;cursor:default;transform:none}.try .bossrow{margin-top:14px}
 @media (min-width:1000px){.boards{display:flex;gap:28px;align-items:flex-start;justify-content:center;width:100%}.boards .board.web{margin:26px 0 0;flex:0 1 480px}}
-.try .citytile{margin-bottom:16px}
+.try .bigtile{margin-bottom:16px}

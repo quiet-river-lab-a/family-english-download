@@ -140,7 +140,9 @@
     for (const [k, v] of Object.entries(x.price || {})) if (Object.hasOwn(GOODS, k) && GOODS[k].price && [-1, 0, 1].includes(v)) s.price[k] = v; s.help = (Array.isArray(x.help) ? x.help : []).filter(w => typeof w === 'string' && w.length < 60).slice(-20); s.once = (Array.isArray(x.once) ? x.once : []).filter(w => /^[hxprv][a-z0-9]{1,10}$/.test(w)).slice(-120);
     for (const k of 'rlw') { if (int(x.tall?.[k], 1, 3, 0)) s.tall[k] = x.tall[k]; s.adj[k] = int(x.adj?.[k], -2, 2, 0); s.row[k] = int(x.row?.[k], -9, 9, 0); } for (const k of Object.keys(s.sum)) s.sum[k] = int(x.sum?.[k], 0, 1e7, 0); return s;
   }
-  // השמירות הן שורות ביומן התשובות של הילד, ולכן הן מגובות ומאוחדות בין מחשבים כמו התשובות. הכי מתקדמת קובעת
+  // מצב סביר בתחילת יום מסוים, לניסיון של ההורה
+  function sample(day) { const st = fresh(); st.day = day; st.built = Object.keys(BUILD).filter(b => BUILD[b].story && BUILD[b].day < day); st.books = Object.keys(RECIPES).filter(g => GOODS[g].day < day); st.coins = 40 + 15 * (day - 1); st.rep = 2 * (day - 1); return st; }
+  // עד גרסה 1.10 השמירות היו רק שורות ביומן התשובות. הכי מתקדמת קובעת
   const newer = (a, b) => a.run - b.run || a.day - b.day || a.at - b.at;
   function last(log) { let best = null; for (const e of log) if (e.k === 'city' && e.i === 'save') { let s = null; try { s = load(JSON.parse(e.save)); } catch { /* שורה פגומה */ } if (s && (!best || newer(s, best) >= 0)) best = s; } return best; }
 
@@ -192,5 +194,5 @@
     const h = level(st, s, stage); st.row[s] = ok ? Math.max(0, st.row[s]) + 1 : Math.min(0, st.row[s]) - 1; if (st.row[s] >= 4 && h < 3) { st.adj[s]++; st.row[s] = 0; return 1; } if (st.row[s] <= -2 && h > 1) { st.adj[s]--; st.row[s] = 0; return -1; } return 0;
   }
   function sign(st, h) { const g = [...plan(st.day).want, ...Object.keys(S.SIGNS)].find(g => S.SIGNS[g] && open(st).includes(g)); return { g, en: S.SIGNS[g][h - 1][0], he: S.SIGNS[g][h - 1][1] }; }
-  return { NUM, COLORS, GOODS, RECIPES, STEPS, BUILD, TIME, PLAN, story: S, rnd, split, idOf, heName, heCount, heLack, heAgree, HEB, num, coins, amount, bare, clock, hour, has, open, plan, cost, news, order, orderText, offers, offerText, total, gets, forSale, stock, crowd, guest, priceOf, compare, keysOf, fresh, load, last, newer, add, pass, canWork, buy, wrongs, batch, minutes, most, make, send, serve, build, offerBuild, nextDay, towards, next, broke, chore, level, learned, sign, spend, earn, solo, tag };
+  return { NUM, COLORS, GOODS, RECIPES, STEPS, BUILD, TIME, PLAN, story: S, rnd, split, idOf, heName, heCount, heLack, heAgree, HEB, num, coins, amount, bare, clock, hour, has, open, plan, cost, news, order, orderText, offers, offerText, total, gets, forSale, stock, crowd, guest, priceOf, compare, keysOf, fresh, load, sample, last, newer, add, pass, canWork, buy, wrongs, batch, minutes, most, make, send, serve, build, offerBuild, nextDay, towards, next, broke, chore, level, learned, sign, spend, earn, solo, tag };
 });

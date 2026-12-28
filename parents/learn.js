@@ -23,7 +23,8 @@
     cross: { s: 'w', n: 'תשבץ', d: 'מילים שמצטלבות', plus: 1, hard: 1, as: 'type' }
   };
   // משחק העיר לא בנוי מסבבים, ולכן הוא לא ברשימה שממנה בוחרים מה לתרגל. התשובות שלו נספרות כמו בשאר המשחקים
-  const CITY = { city: { n: 'הרחוב הראשון', hard: 1 } }, gameOf = g => GAMES[g] || CITY[g];
+  // כך גם כל משחק גדול אחר. nameGame: השם שלו, לדוח
+  const BIG = { city: { n: 'הרחוב הראשון', hard: 1 } }, gameOf = g => GAMES[g] || BIG[g] || { n: g, hard: 1 }, nameGame = (id, n) => { if (!GAMES[id]) BIG[id] = { n, hard: 1 }; };
   // plus: משחק שמוסיף תרגול, בלי להוסיף דרישה למה שנחשב נרכש. hard: טעות מקרבת את החזרה הבאה, ולא מבטלת מה שנרכש. as: אותו סוג משימה כמו משחק אחר
   const SKILLS = { r: 'קריאה', w: 'כתיבה', l: 'שמיעה' };
   // ספים של תוכנית הלימוד הבסיסית. נקודת פתיחה, לכיוון לפי נתונים אמיתיים
@@ -267,6 +268,9 @@
   const lack = (x, today, k) => { // האם הגיע זמן החזרה
     const g = T.gaps[x.level]; return dayNo(today) - dayNo(x.doneDay) >= g || k - x.at >= g * T.perDay;
   };
+
+  // מצב של פריט במיומנות אחת: new עוד לא נפגש, work בתרגול, due נרכש והגיע זמן לחזור עליו, done נרכש
+  const stateOf = (cx, s, id) => { const x = cx.an.rec[s].get(id); return !x ? 'new' : !x.done ? 'work' : lack(x, cx.today, cx.an.count) ? 'due' : 'done'; };
 
   /* ---- מה זמין ללומד ---- */
   const live = kid => Object.keys(kid.packs || {}).filter(p => !kid.packs[p].paused); // פריט מושהה לא מתורגל
@@ -524,5 +528,5 @@
       if (ids.length) out[s] = { of: ids.length, done: ids.filter(i => an.rec[s].get(i)?.done).length, seen: ids.filter(i => an.rec[s].has(i)).length };
     } return out;
   }
-  return { GAMES, gameOf, SKILLS, T, wordId, words, suggest, typed, parse, index, analyze, pick, pool, open, best, ask, pairs, cards, known, sorts, round, cross, final, talesFor, hard, packProgress, others, mix, uniq, plain, norm, focusOf, examOf, live, cut, forms, blanks, textWords, glossary, urge, status, can, near };
+  return { GAMES, gameOf, nameGame, stateOf, roots, SKILLS, T, wordId, words, suggest, typed, parse, index, analyze, pick, pool, open, best, ask, pairs, cards, known, sorts, round, cross, final, talesFor, hard, packProgress, others, mix, uniq, plain, norm, focusOf, examOf, live, cut, forms, blanks, textWords, glossary, urge, status, can, near };
 });

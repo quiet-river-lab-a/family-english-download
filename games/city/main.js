@@ -1,37 +1,45 @@
 // משחק העיר: המסכים. הכללים ב-city-core.js, העלילה ב-city-story.js והציור ב-city-art.js.
-// נטען לפני app.js, ומשתמש בעזרים שלו (me, call, play, act). פעולות הלחיצה של המשחק מתחילות ב-c_
+// רץ במסגרת סגורה, ומדבר עם התוכנה רק דרך fe (ראה fe-game.js): מילים, פירושים, תשובות, קול ושמירה. פעולות הלחיצה של המשחק מתחילות ב-c_
 const CityGame = (() => {
   'use strict';
-  const C = City, S = City.story; let st, view, dict, talk, win = {}, gone = 0, list = false; // list: רשימת היום פתוחה
+  const C = City, S = City.story; let fe, st, view, talk, win = {}, gone = 0, bank = new Map(), list = false; // list: רשימת היום פתוחה
+  /* ---- עזרים ---- */
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], app = $('#app'), dlg = $('#dlg'), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), en = s => `<bdi class="en" lang="en">${esc(s)}</bdi>`;
+  const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }, uniq = (a, f) => { const s = new Set(); return a.filter(x => !s.has(f(x)) && s.add(f(x))); };
+  let tt; const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 3600); }, box = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); };
+  const spk = '<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M6 22h12L34 8v44L18 38H6z" fill="#fff"/><path d="M42 20q8 10 0 20M49 12q15 18 0 36" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></svg>';
+  const play = t => fe.say(t), loud = t => fe.ready(t), hush = () => fe.hush(), fail = e => toast(e.message);
+  // פירושים: המילים שהמשחק בודק נטענות בפתיחה, והשאר כשלוחצים עליהן
+  const found = new Map(), look = async (w, o) => { const k = String(w).toLowerCase(); if (!found.has(k) || o) found.set(k, await fe.look(w, o)); return found.get(k); }, dict = w => found.get(String(w).toLowerCase());
+  const KEYS = [...new Set([...Object.values(C.GOODS).flatMap(g => [g.key, g.also]), ...Object.keys(C.COLORS), ...C.NUM, 'coin'].filter(Boolean))], stock = () => { bank = new Map(fe.words.map(w => [w.id, w])); };
   const cash = n => n === 1 ? 'מטבע אחד' : `${['', '', 'שני', 'שלושה', 'ארבעה', 'חמישה', 'שישה', 'שבעה', 'שמונה', 'תשעה', 'עשרה'][n] || n} מטבעות`, img = (id, k = 38) => `<img class="gi" alt="" src="${CityArt.icon(id)}" width="${k}" height="${k}" draggable="false">`;
-  const real = s => C.level(st, s, me.an.stage[s].n), lv = s => { if (!(st.tall[s] <= real(s))) st.tall[s] = real(s); return st.tall[s]; }, store = (id, n = st.goods[id] || 0) => n ? `במחסן יש ${C.heCount(id, n)}` : 'אין במחסן', nowIn = id => `במחסן יש עכשיו ${C.heCount(id, st.goods[id])}`, listens = () => me.sound && me.kid.skills.l, box$ = () => $('#cwin');
+  const real = s => C.level(st, s, fe.learner.stage[s]), lv = s => { if (!(st.tall[s] <= real(s))) st.tall[s] = real(s); return st.tall[s]; }, store = (id, n = st.goods[id] || 0) => n ? `במחסן יש ${C.heCount(id, n)}` : 'אין במחסן', nowIn = id => `במחסן יש עכשיו ${C.heCount(id, st.goods[id])}`, listens = () => fe.sound && fe.learner.skills.l, box$ = () => $('#cwin');
 
   // real הגובה שהילד הגיע אליו, ו-lv הגובה של היום: טקסט לא נעשה קשה יותר באמצע יום, כדי שהזמנה שכבר קראו לא תתחלף
 
   /* ---- שמירה ולמידה ---- */
-  function save() { st.at++; const e = { k: 'city', i: 'save', save: JSON.stringify(st) }; me.log.push({ ...e, t: new Date().toISOString() }); call('answer', e).catch(z => toast(z.message)); }
-  const log = e => { const z = { r: G.r, k: 'city', g: 'city', ...e }; me.log.push({ ...z, d: today(), t: new Date().toISOString() }); call('answer', z).catch(x => toast(x.message)); };
+  let kept = ''; const save = () => { st.at++; return put(); };
+  function put() { kept = JSON.stringify(st); return fe.store(st, { v: 1, rank: [st.run, st.day, st.at], line: `יום ${st.day}, ${cash(st.coins)} בקופה`, hook: HOOK[Math.min(st.day, HOOK.length - 1)] }).catch(fail); }
   // talk: מה שהשחקן צריך להבין עכשיו. כל טקסט חדש פותח אחד, והתשובה הראשונה קובעת
   const begin = (code, text, s = 'r', k = '') => { talk = { code, text, s, key: text + k, help: new Set(), x: [], t0: Date.now(), over: 0 }; if (text && been('h', talk.key)) talk.help.add('x:before'); };
   // מי שמבין לבד מקבל תוספת קטנה: בלי טעות, ובלי פירוש למילה שכבר למד. st.once זוכר עד סוף היום לכל טקסט: h ביקשו בו פירוש, x הייתה בו טעות, p התוספת כבר ניתנה
   const been = (f, t) => [...f].some(c => st.once.includes(c + C.tag(t))), note = (c, t) => { if (!been(c, t)) st.once = [...st.once, c + C.tag(t)].slice(-120); };
-  const known = id => 'rl'.split('').some(s => me.an.rec[s].has(id)) || me.ix.items.get(id).stage < me.an.stage.r.n; // מילה חדשה לא מבטלת את התוספת
+  const known = id => { const w = bank.get(id); return !!w && (w.state !== 'new' || w.stage < fe.learner.stage.r); }; // מילה חדשה לא מבטלת את התוספת
   const own = n => { if (been('hxp', talk.key)) return ''; note('p', talk.key); C.solo(st, n); gain(n); return ` הסתדרת בלי תרגום! קיבלת עוד ${cash(n)}.`; };
   const LOST = { h: 'הפעם נעזרת בתרגום, אז אין בונוס', x: 'הפעם נפלה טעות, אז אין בונוס' }, solo = (n, l = [talk.key]) => l.some(t => been('p', t)) ? '' : l.some(t => been('hx', t)) ? `<p class="csolo off">${LOST[l.some(t => been('h', t)) ? 'h' : 'x']}</p>` : `<p class="csolo"><i class="coin"></i>בלי טעויות ובלי תרגום מקבלים עוד ${cash(n)}</p>`;
   // בשיחה ובדוכן יש רק מטבע קטן עם המספר. gain: התוספת עולה ליד המטבעות
   const chip = (n, l = [talk.key]) => l.some(t => been('p', t)) ? '' : `<span class="csolo tiny ${l.some(t => been('hx', t)) ? 'off' : ''}" title="בלי טעויות ובלי תרגום מקבלים עוד ${cash(n)}"><i class="coin"></i>+${n}</span>`;
   const gain = n => { $('.cgain')?.remove(); $('.city').insertAdjacentHTML('beforeend', `<b class="cgain" role="status"><i class="coin"></i>+${n} הסתדרת בלי תרגום!</b>`); const g = $('.cgain'), a = $('#ccoins').getBoundingClientRect(); g.style.left = a.left + a.width / 2 + 'px'; g.addEventListener('animationend', () => g.remove()); };
   const lost = c => { const b = $('.csolo'); if (b) { b.classList.add('off'); if (!b.matches('.tiny')) b.textContent = LOST[c]; } };
-  // keys: המילים שההחלטה תלויה בהן. רושמים רק מילים שהילד כבר פגש, או שהגיע לשלב שלהן, כדי שהמשחק לא ימלא את התרגול במילים מוקדמות מדי
+  // keys: המילים שההחלטה תלויה בהן. התוכנה מחליטה מה מהן נספר: רק מילים שהילד כבר פגש, או שהגיע לשלב שלהן
   function mark(ok, keys, got) {
-    if (got) talk.x.push(got); if (!ok) { note('x', talk.key); lost('x'); } if (talk.over) return; talk.over = 1; const s = talk.s, now = me.an.stage[s].n, ids = [...new Set(keys.map(k => dict(k)?.id).filter(id => id && me.ix.items.has(id)))].filter(id => me.an.rec[s].has(id) || me.ix.items.get(id).stage <= now + 1);
-    const list = ok ? ids.filter(id => !talk.help.has(id)) : ids, row = { s, ok, q: talk.text, ms: Date.now() - talk.t0, h: talk.help.size ? 1 : 0, ...(ok ? {} : { x: talk.x.slice() }) };
-    if (list.length) list.forEach(id => log({ ...row, i: id, src: srcOf(id), a: me.ix.items.get(id).en })); else log({ ...row, i: 'q:city/' + talk.code, src: 'base', a: keys.join(' ') || talk.text });
+    if (got) talk.x.push(got); if (!ok) { note('x', talk.key); lost('x'); } if (talk.over) return; talk.over = 1; const s = talk.s, now = fe.learner.stage[s];
+    fe.answer({ skill: s, items: [...new Set(keys.map(k => dict(k)?.id).filter(Boolean))], ok, shown: talk.text, right: keys.join(' '), chose: ok ? [] : talk.x.slice(), help: [...talk.help], ms: Date.now() - talk.t0, at: talk.code }).catch(fail);
     if (ok && (talk.help.size || real(s) > lv(s))) return; const d = C.learned(st, s, ok, now); if (d > 0) toast('ממחר כבר ידברו איתך ברחוב כמו עם מי שמכיר את השוק היטב'); // עזרה במילה לא מורידה גובה, אבל גם לא מעלה
   }
   // טקסט באנגלית: לחיצה על מילה מציגה את הפירוש ומשמיעה אותה
   const text = t => String(t).split(/([A-Za-z]+(?:'[a-z]+)?)/).map((w, i) => i % 2 ? `<span class="cw" data-a="c_word" data-v="${esc(w)}">${esc(w)}</span>` : esc(w)).join('');
-  const speech = (lines, o = {}) => { const all = (Array.isArray(lines) ? lines : [{ en: lines }]); return `<div class="ctext ${o.cls || ''}" lang="en" data-t="${esc(all.map(l => l.en).join(' ') + (o.k || ''))}">${me.sound ? `<button class="cear" data-a="c_ear" data-v="${esc(all.map(l => l.en).join(' '))}" aria-label="להשמיע">${spk}</button>` : ''}${all.map(l => `<p ${l.tag ? `data-tag="${l.tag}"` : ''} ${l.id ? `data-id="${l.id}"` : ''}>${text(l.en)}</p>`).join('')}</div>`; };
+  const speech = (lines, o = {}) => { const all = (Array.isArray(lines) ? lines : [{ en: lines }]); return `<div class="ctext ${o.cls || ''}" lang="en" data-t="${esc(all.map(l => l.en).join(' ') + (o.k || ''))}">${fe.sound ? `<button class="cear" data-a="c_ear" data-v="${esc(all.map(l => l.en).join(' '))}" aria-label="להשמיע">${spk}</button>` : ''}${all.map(l => `<p ${l.tag ? `data-tag="${l.tag}"` : ''} ${l.id ? `data-id="${l.id}"` : ''}>${text(l.en)}</p>`).join('')}</div>`; };
   function show(tags, keys = []) { // מסמן בטקסט את מה שלא נקרא
     $$('#cwin .ctext p').forEach(p => p.classList.toggle('see', tags.some(t => t === p.dataset.tag || t === p.dataset.id))); const k = new Set(keys.filter(Boolean)); $$('#cwin .ctext p.see .cw').forEach(w => w.classList.toggle('hit', k.has(w.dataset.v.toLowerCase()) || k.has(w.dataset.v.toLowerCase().replace(/e?s$/, '')))); $('#cwin p.see')?.scrollIntoView({ block: 'nearest' });
   }
@@ -40,8 +48,8 @@ const CityGame = (() => {
   const night = () => ['close', 'sum'].includes(st.step);
   const scene = () => ({ st, night: night(), sky: C.plan(st.day).sky, stall: C.has(st, 'bakery'), ship: st.day === 5, boat: st.day === 4 || st.day === 6 || st.day > 6, actors: win.actors, look: win.look });
   function open() {
-    if (!dict) dict = Learn.glossary(BASE, S.GLOSS); hush(); clearInterval(G?.tick); think(); G = { g: 'city', r: rid() }; st = C.last(me.log) || C.fresh(); win = {}; gone = 0; list = false;
-    scrollTo(0, 0); app.innerHTML = `<main class="city"><div class="cmap"><canvas class="cback"></canvas><canvas class="cmove" role="img" aria-label="הרחוב הראשון"></canvas><div id="cspots"></div></div><div class="cscene" hidden></div><div class="czoom"><button data-a="c_zoom" data-v="1.35" aria-label="להתקרב">+</button><button data-a="c_zoom" data-v=".74" aria-label="להתרחק">−</button></div><header class="chud"><button class="pill" data-a="home">יציאה</button><span id="cday" class="cbadge"></span><span id="cclock" class="cbadge"></span><span id="ccoins" class="cbadge"></span><span id="crep" class="cbadge"></span><button class="pill" data-a="c_bag">המחסן</button><button class="pill" id="csound" data-a="c_sound"></button></header><div id="cnow" role="status" hidden></div><aside id="cgoal"></aside><section id="cwin" aria-live="polite" hidden></section></main>`;
+    const day = fe.trial && /^day(\d+)$/.exec(fe.start || ''); st = day ? C.sample(+day[1]) : C.load(fe.save) || C.fresh(); win = {}; gone = 0; list = false;
+    scrollTo(0, 0); app.innerHTML = `<main class="city"><div class="cmap"><canvas class="cback"></canvas><canvas class="cmove" role="img" aria-label="הרחוב הראשון"></canvas><div id="cspots"></div></div><div class="cscene" hidden></div><div class="czoom"><button data-a="c_zoom" data-v="1.35" aria-label="להתקרב">+</button><button data-a="c_zoom" data-v=".74" aria-label="להתרחק">−</button></div><header class="chud"><button class="pill" data-a="exit">יציאה</button><span id="cday" class="cbadge"></span><span id="cclock" class="cbadge"></span><span id="ccoins" class="cbadge"></span><span id="crep" class="cbadge"></span><button class="pill" data-a="c_bag">המחסן</button><button class="pill" id="csound" data-a="c_sound"></button></header><div id="cnow" role="status" hidden></div><aside id="cgoal"></aside><section id="cwin" aria-live="polite" hidden></section></main>`;
     view = CityArt.stage($('.cmap'), scene); hud(); step();
   }
   // המשימה של עכשיו, במילים של בן. היא תמיד על המסך: ברחוב למעלה, ובתוך חלון בראש החלון, עם כפתור שמוביל למקום הנכון
@@ -58,7 +66,7 @@ const CityGame = (() => {
   }
   const HERE = { orders: 'orders', pack: 'orders', market: 'market', bakery: 'bakery', carpentry: 'carpentry', stall: 'stall' };
   function hud() {
-    $('#cday').innerHTML = `<i class="sun"></i><b>יום ${st.day}</b>`; $('#cclock').innerHTML = `<i class="clk"></i><b>${night() ? 'ערב' : C.clock(st.min)}</b>`; $('#crep').innerHTML = `<i class="hrt"></i><b>${st.rep}</b>`; const c = $('#ccoins'), was = +c.dataset.n; c.innerHTML = `<i class="coin"></i><b>${st.coins}</b>`; c.dataset.n = st.coins; if (was >= 0 && was !== st.coins) { c.classList.remove('up', 'down'); void c.offsetWidth; c.classList.add(st.coins > was ? 'up' : 'down'); } $('#csound').textContent = me.sound ? 'הקול פועל' : 'משחקים בשקט';
+    $('#cday').innerHTML = `<i class="sun"></i><b>יום ${st.day}</b>`; $('#cclock').innerHTML = `<i class="clk"></i><b>${night() ? 'ערב' : C.clock(st.min)}</b>`; $('#crep').innerHTML = `<i class="hrt"></i><b>${st.rep}</b>`; const c = $('#ccoins'), was = +c.dataset.n; c.innerHTML = `<i class="coin"></i><b>${st.coins}</b>`; c.dataset.n = st.coins; if (was >= 0 && was !== st.coins) { c.classList.remove('up', 'down'); void c.offsetWidth; c.classList.add(st.coins > was ? 'up' : 'down'); } $('#csound').textContent = fe.sound ? 'הקול פועל' : 'משחקים בשקט';
     $('.city').style.setProperty('--hud', $('.chud').offsetHeight + 'px'); const work = st.step === 'work', os = orders(), left = os.filter(o => !st.orders[o.i]).length, spot = (v, t, n = '', cls = '') => `<button class="cspot ${cls}" data-spot="${v}" data-a="c_go" data-v="${v}">${t}${n ? `<b>${n}</b>` : ''}</button>`;
     $('#cspots').innerHTML = !work || !box$().hidden ? '' : spot('orders', 'לוח ההזמנות', left) + spot('market', 'השוק') + ['bakery', 'grocery', 'carpentry'].filter(b => C.BUILD[b].day <= st.day && !(b === 'grocery' && C.has(st, b))).map(b => C.has(st, b) ? spot(b, C.BUILD[b].he) : spot(b, `לפתוח את ${C.BUILD[b].he}`, C.BUILD[b].cost, 'shut')).join('') + spot('stall', 'הדוכן'); const z = work && box$().hidden && C.next(st), n = $('#cnow'); n.hidden = !z; if (z) { n.style.top = $('.chud').offsetHeight + 8 + 'px'; n.innerHTML = nowHtml(z); $('.city').style.setProperty('--now', n.offsetHeight + 'px'); CityArt.portrait($('#cnow canvas'), 'ben'); $(`[data-spot="${z.at}"]`)?.classList.add('main', 'now'); }
     const goal = (t, ok) => `<li class="${ok ? 'ok' : ''}">${t}</li>`; const L = $('#cgoal'); L.hidden = !work || !box$().hidden; L.className = list ? 'open' : ''; L.innerHTML = work ? `<h3><button data-a="c_list" aria-expanded="${!!list}">היום ברחוב<b>${os.length - left}/${os.length}</b></button></h3><div><ul>${os.map(o => goal(`הזמנה: ${S.PEOPLE[o.who].n}, עד ${C.clock(o.by)}. תשלום: ${cash(o.pay)}`, st.orders[o.i])).join('')}${Object.keys(C.RECIPES).filter(g => C.GOODS[g].day <= st.day && C.has(st, C.GOODS[g].at) && (!st.books.includes(g) || C.GOODS[g].day === st.day)).slice(-2).map(g => goal(`מתכון חדש: ${C.GOODS[g].he}`, st.books.includes(g))).join('')}${goal('להכין סחורה ולפתוח את הדוכן', 0)}</ul>${reread()}</div>` : ''; view.fit();
@@ -87,7 +95,7 @@ const CityGame = (() => {
     const seen = [], pays = list.some(l => l.pick), texts = () => seen.map(z => z.l.en?.[z.h - 1]).filter(Boolean); let i = -1;
     const next = () => {
       if (++i >= list.length) { if (pays && !texts().some(t => been('hx', t))) { C.solo(st, 2); gain(2); } return done(); }
-      const l = list[i], h = lv('r'), en = l.en?.[h - 1], z = seen[i] = { l, h, look: lookOf(l), miss: new Set(), say: '', order: l.pick && Learn.mix(l.pick.map((p, k) => k)) }; begin(`${code}-${i}`, en || ''); draw(z);
+      const l = list[i], h = lv('r'), en = l.en?.[h - 1], z = seen[i] = { l, h, look: lookOf(l), miss: new Set(), say: '', order: l.pick && mix(l.pick.map((p, k) => k)) }; begin(`${code}-${i}`, en || ''); draw(z);
       if (en && listens()) { play(en); const n = list[i + 1]?.en?.[h - 1]; if (n) loud(n); }
     };
     function draw(z) {
@@ -104,7 +112,7 @@ const CityGame = (() => {
   function morning() { const d = S.DAYS[st.day]; lines(d?.open || [], () => { save(); lesson(); }, st.day + '-open'); }
   // המילים החדשות של היום, למי שעוד לא מכיר אותן
   function lesson() {
-    const keys = [...new Set(Object.values(C.GOODS).filter(g => g.day === st.day).map(g => g.key)), ...(st.day === 1 ? ['coin'] : [])], fresh = keys.map(k => [k, dict(k)]).filter(([, w]) => !(w.id && 'rl'.split('').some(s => me.an.rec[s].get(w.id)?.done))); if (!fresh.length) return paper(); win = {};
+    const keys = [...new Set(Object.values(C.GOODS).filter(g => g.day === st.day).map(g => g.key)), ...(st.day === 1 ? ['coin'] : [])], fresh = keys.map(k => [k, dict(k)]).filter(([, w]) => !['done', 'due'].includes(bank.get(w?.id)?.state)); if (!fresh.length) return paper(); win = {};
     frame(`<div class="cbody"><h2>פנקס הסוחר, יום ${st.day}</h2><p>רגע לפני שיוצאים לרחוב, אפשר ללחוץ על כל מילה ולשמוע אותה.</p><div class="ccards">${fresh.map(([k, w]) => `<button class="ccard" data-a="c_hear" data-v="${k}">${k === 'coin' ? '<i class="coin big"></i>' : img(Object.keys(C.GOODS).find(g => C.GOODS[g].key === k), 60)}<b class="en">${k}</b><small>${esc(w.he)}</small></button>`).join('')}</div><div class="acts"><button class="main" data-a="c_paper">לקרוא את עיתון הבוקר</button></div></div>`, 'wide');
   }
   function paper(again) {
@@ -113,16 +121,17 @@ const CityGame = (() => {
   }
 
   /* ---- ארגזים בלי תוויות: מילים שהילד ביקש להן עזרה, ומילים של מיקוד והכנה למבחן ---- */
-  function crates() {
-    const all = Learn.uniq([...st.help.map(id => me.ix.items.get(id)), ...(Learn.pick(me.cx, 'pairs', 8))].filter(i => i?.kind === 'word' && i.en.length < 22), i => i.he).filter((i, k, a) => a.findIndex(z => z.en === i.en) === k).slice(0, 5); if (st.day < 2 || all.length < 3) return work();
-    win = { crates: all, left: Learn.mix(all), tried: new Set() }; begin('crates', ''); drawCrates();
+  async function crates() {
+    if (win.wait) return; win.wait = 1; const old = await Promise.all(st.help.map(id => bank.get(id)).filter(Boolean).map(async w => ({ ...w, pic: (await look(w.en, { pic: true }))?.pic })));
+    const all = uniq([...old, ...await fe.next({ skill: 'r', kind: 'word', n: 8 })].filter(i => i?.kind === 'word' && i.en.length < 22), i => i.he).filter((i, k, a) => a.findIndex(z => z.en === i.en) === k).slice(0, 5); if (st.day < 2 || all.length < 3) return work();
+    win = { crates: all, left: mix(all), tried: new Set() }; begin('crates', ''); drawCrates();
   }
   function drawCrates(say = 'הסבל הביא את הארגזים, אבל התוויות נפלו בדרך. לוחצים על תווית ואז על הארגז המתאים. כל תווית שחוזרת למקום בניסיון הראשון שווה מטבע.') {
-    const L = win.left; frame(`<div class="cbody"><h2>ארגזים בלי תוויות</h2><p class="csay" role="status">${say}</p><div class="ccards">${win.crates.map((i, k) => `<button class="ccard crate ${i.ok ? 'ok' : ''}" data-a="c_crate" data-v="${k}">${itemPic(i) || ''}<small>${esc(i.he)}</small>${i.ok ? `<b class="en">${esc(i.en)}</b>` : '<b>?</b>'}</button>`).join('')}</div><div class="clabels">${L.map((i, k) => `<button class="clabel en ${win.on === k ? 'on' : ''}" data-a="c_label" data-v="${k}">${esc(i.en)}</button>`).join('')}</div><div class="acts">${L.length ? '<button class="sub" data-a="c_work">לדלג ולצאת לרחוב</button>' : '<button class="main" data-a="c_work">לרחוב</button>'}</div></div>`, 'wide');
+    const L = win.left; frame(`<div class="cbody"><h2>ארגזים בלי תוויות</h2><p class="csay" role="status">${say}</p><div class="ccards">${win.crates.map((i, k) => `<button class="ccard crate ${i.ok ? 'ok' : ''}" data-a="c_crate" data-v="${k}">${i.pic ? `<img class="a" alt="" src="${esc(i.pic)}">` : ''}<small>${esc(i.he)}</small>${i.ok ? `<b class="en">${esc(i.en)}</b>` : '<b>?</b>'}</button>`).join('')}</div><div class="clabels">${L.map((i, k) => `<button class="clabel en ${win.on === k ? 'on' : ''}" data-a="c_label" data-v="${k}">${esc(i.en)}</button>`).join('')}</div><div class="acts">${L.length ? '<button class="sub" data-a="c_work">לדלג ולצאת לרחוב</button>' : '<button class="main" data-a="c_work">לרחוב</button>'}</div></div>`, 'wide');
   }
   function crate(k) {
     const i = win.crates[k], l = win.left[win.on]; if (i.ok) return; if (!l) return drawCrates('קודם לוחצים על תווית, ורק אחר כך על ארגז.');
-    const ok = l === i, first = !win.tried.has(l.id); win.tried.add(l.id); if (first) log({ s: 'r', i: l.id, src: srcOf(l.id), ok, q: l.he, a: l.en, ...(ok ? {} : { x: [i.he] }) });
+    const ok = l === i, first = !win.tried.has(l.id); win.tried.add(l.id); if (first) fe.answer({ skill: 'r', items: [l.id], ok, shown: l.he, right: l.en, chose: ok ? [] : [i.he], at: 'crates' }).catch(fail);
     if (!ok) return drawCrates(`בארגז הזה יש ${esc(i.he)}. התווית שייכת לארגז אחר.`); win.crates[k] = { ...i, ok: 1 }; win.left.splice(win.on, 1); win.on = undefined; st.help = st.help.filter(z => z !== i.id); if (first) C.earn(st, 1); drawCrates(win.left.length ? 'התווית במקום. איפה נדביק את הבאה?' : 'זהו, לכל ארגז יש תווית!');
   }
   function work() { st.step = 'work'; save(); close(); if (C.broke(st)) poor(); }
@@ -187,10 +196,10 @@ const CityGame = (() => {
 
   /* ---- הדוכן ---- */
   function stall(say = '') {
-    const ids = [...new Set(mine(g => g.price).map(id => C.split(id).g))], w = me.kid.skills.w; win = { kind: 'stall' }; if (ids.length && listens()) loud(C.guest(st, 0, lv('l')).en); // הכנת הקול לוקחת כמה שניות
+    const ids = [...new Set(mine(g => g.price).map(id => C.split(id).g))], w = fe.learner.skills.w; win = { kind: 'stall' }; if (ids.length && listens()) loud(C.guest(st, 0, lv('l')).en); // הכנת הקול לוקחת כמה שניות
     frame(`<div class="cbody"><header class="ctop"><h2>הדוכן</h2>${x}</header><p class="csay" role="status">${say || (!ids.length ? 'הדוכן עדיין ריק. לקוחות יבואו רק כשיהיה לנו מה למכור.' : `קובעים מחיר לכל מוצר ואז פותחים את הדוכן. ${st.day > 1 ? 'בעיתון כתוב אילו מוצרים מבוקשים היום. עליהם אפשר לבקש מחיר גבוה יותר. ' : ''}אחרי הפתיחה אי אפשר לחזור לעבודה עד מחר.`)}</p>${ids.length ? `<div class="cshelf prices">${ids.map(g => `<div class="cgood">${img(C.GOODS[g].color ? g + '.red' : g)}<span>${C.GOODS[g].he}<small>המחיר: ${cash(C.priceOf(st, g))}</small></span><span class="ctimes">${[[-1, 'זול'], [0, 'רגיל'], [1, 'יקר']].map(([v, n]) => `<button class="${(st.price[g] || 0) === v ? 'on' : ''}" data-a="c_price" data-v="${g}" data-n="${v}">${n}</button>`).join('')}</span></div>`).join('')}</div>` : ''}<div class="acts">${w && ids.length ? st.sign === st.day ? '<b>השלט כבר תלוי, ובזכותו יגיעו עוד שני לקוחות</b>' : '<button class="sub" data-a="c_sign">לכתוב שלט שיביא עוד לקוחות</button>' : ''}${ids.length ? '<button class="main" data-a="c_openstall">לפתוח את הדוכן</button>' : '<button class="sub" data-a="c_endday">לסיים את היום בלי לפתוח את הדוכן</button>'}</div></div>`);
   }
-  function sign() { const s = C.sign(st, lv('w')); begin('sign-' + s.g, s.he, 'w'); win = { kind: 'sign', s, toks: s.en.split(' '), at: 0, miss: 0 }; win.mix = Learn.mix(win.toks.map((t, i) => i)); drawSign(); }
+  function sign() { const s = C.sign(st, lv('w')); begin('sign-' + s.g, s.he, 'w'); win = { kind: 'sign', s, toks: s.en.split(' '), at: 0, miss: 0 }; win.mix = mix(win.toks.map((t, i) => i)); drawSign(); }
   function drawSign(say = '') { const { s, toks, at, mix, used = [] } = win; frame(`<div class="cbody"><header class="ctop"><h2>שלט לדוכן</h2>${back('c_go', 'stall', 'חזרה')}</header><p>זה הנוסח שצריך לכתוב על השלט: <b>${esc(s.he)}</b></p><div class="csign en">${toks.map((t, i) => i < at ? `<span>${esc(t)}</span>` : '<i></i>').join(' ')}</div><div class="clabels">${mix.map(i => `<button class="clabel en" data-a="c_tile" data-v="${i}" ${used.includes(i) ? 'disabled' : ''}>${esc(toks[i])}</button>`).join('')}</div><p class="csay" role="status">${say}</p></div>`); }
   function tile(i) { const { toks } = win; if (toks[i] !== toks[win.at]) { mark(false, [], [...toks.slice(0, win.at), toks[i]].join(' ')); win.miss++; return drawSign(win.miss > 2 ? `המילה הבאה בשלט היא: ${en(toks[win.at])}` : 'זאת לא המילה הבאה.'); } win.at++; (win.used ||= []).push(i); if (win.at < toks.length) return drawSign(); mark(true, []); st.sign = st.day; save(); if (listens()) play(win.s.en); stall('השלט מוכן, ותלינו אותו על הדוכן.'); }
   function openStall() { st.many = C.crowd(st); st.guest = 0; st.step = 'stall'; save(); guestNext(); }
@@ -206,7 +215,7 @@ const CityGame = (() => {
   // הדלפק: לחיצה על סחורה מעבירה אחת למגש, ולחיצה עליה במגש מחזירה אותה. שתיהן כפתורים, ולכן עובדות גם מהמקלדת
   const FULL = 12;
   function counter(end) {
-    const { put } = win, one = id => id === 'apple' ? '<img class="gi" alt="" src="city/g-apple1.webp" draggable="false">' : img(id, 96), ids = [...new Set([...mine(z => z.price), ...Object.keys(put)])].sort(), on = ids.flatMap(id => Array(put[id] || 0).fill(id)), left = id => (st.goods[id] || 0) - (end ? 0 : put[id] || 0);
+    const { put } = win, one = id => id === 'apple' ? '<img class="gi" alt="" src="art/g-apple1.webp" draggable="false">' : img(id, 96), ids = [...new Set([...mine(z => z.price), ...Object.keys(put)])].sort(), on = ids.flatMap(id => Array(put[id] || 0).fill(id)), left = id => (st.goods[id] || 0) - (end ? 0 : put[id] || 0);
     const good = id => `<button class="cware" data-a="c_more" data-v="put:${id}" ${end || left(id) < 1 || on.length >= FULL ? 'disabled' : ''} aria-label="להניח על המגש: ${C.heName(id)}. נשארו ${left(id)}"><span class="cpile">${img(id, 96).repeat(Math.max(1, Math.min(3, left(id))))}</span><small>${C.heName(id)}<b>${left(id)}</b></small></button>`;
     return `<div class="cdesk"><div class="cwares ${ids.length > 3 ? ids.length > 8 ? 'tight' : 'many' : ''}">${ids.map(good).join('')}</div><div class="ctray ${on.length > 4 ? on.length > 8 ? 'n12' : 'n8' : ''}" role="group" aria-label="המגש">${on.map((id, i) => `<button ${id === win.put1 && on[i + 1] !== id ? 'class="new"' : ''} data-a="c_less" data-v="put:${id}" ${end ? 'disabled' : ''} aria-label="להחזיר מהמגש: ${C.heName(id)}">${one(id)}</button>`).join('') || (end ? '' : '<p>לוחצים על סחורה, והיא עוברת למגש</p>')}</div></div><div class="cplates">${end ? '<span></span><button class="main" data-a="c_nextguest">הלקוח הבא</button>' : '<button class="sub" data-a="c_none">מצטערים, זה לא במלאי</button><button class="main" data-a="c_serve">בבקשה</button>'}</div>`;
   }
@@ -226,15 +235,15 @@ const CityGame = (() => {
   }
   function tale() { lines(S.DAYS[st.day]?.close || [], () => { if (S.DAYS[st.day]) st.pages = Math.max(st.pages, st.day); st.step = 'sum'; save(); view.redraw(); summary(); }, st.day + '-close'); }
   function summary() {
-    const s = st.sum, d = s.in - s.out, W = st.help.map(id => me.ix.items.get(id)).filter(Boolean).slice(-8), row = (a, b) => `<div><dt>${a}</dt><dd>${b}</dd></div>`; win = {};
-    frame(`<div class="cbody"><h2>סיכום יום ${st.day}</h2><dl class="csum">${row('הכנסות', cash(s.in))}${row('הוצאות', cash(s.out))}${row(d >= 0 ? 'רווח היום' : 'הפסד היום', cash(Math.abs(d)))}${row('הזמנות שנמסרו', `${s.sent} מתוך ${orders().length}`)}${row('פריטים שנמכרו בדוכן', s.sold)}${row('טעויות', s.bad)}${s.solo ? row('בונוס על משחק בלי תרגום', cash(s.solo)) : ''}</dl>${W.length ? `<h3>מילים שביקשת לתרגם היום</h3><p>מחר הן יופיעו על התוויות של הארגזים.</p><div class="clabels">${W.map(i => `<button class="clabel" data-a="c_hear" data-v="${esc(i.en)}"><b class="en">${esc(i.en)}</b><small>${esc(i.he)}</small></button>`).join('')}</div>` : ''}<div class="acts"><button class="main" data-a="c_day">לבוקר הבא</button><button class="sub" data-a="home">יציאה (הכול נשמר)</button></div></div>`, 'wide');
+    const s = st.sum, d = s.in - s.out, W = st.help.map(id => bank.get(id)).filter(Boolean).slice(-8), row = (a, b) => `<div><dt>${a}</dt><dd>${b}</dd></div>`; win = {};
+    frame(`<div class="cbody"><h2>סיכום יום ${st.day}</h2><dl class="csum">${row('הכנסות', cash(s.in))}${row('הוצאות', cash(s.out))}${row(d >= 0 ? 'רווח היום' : 'הפסד היום', cash(Math.abs(d)))}${row('הזמנות שנמסרו', `${s.sent} מתוך ${orders().length}`)}${row('פריטים שנמכרו בדוכן', s.sold)}${row('טעויות', s.bad)}${s.solo ? row('בונוס על משחק בלי תרגום', cash(s.solo)) : ''}</dl>${W.length ? `<h3>מילים שביקשת לתרגם היום</h3><p>מחר הן יופיעו על התוויות של הארגזים.</p><div class="clabels">${W.map(i => `<button class="clabel" data-a="c_hear" data-v="${esc(i.en)}"><b class="en">${esc(i.en)}</b><small>${esc(i.he)}</small></button>`).join('')}</div>` : ''}<div class="acts"><button class="main" data-a="c_day">לבוקר הבא</button><button class="sub" data-a="exit">יציאה (הכול נשמר)</button></div></div>`, 'wide');
   }
-  function day() { const got = C.nextDay(st); save(); think(); view.redraw(); hud(); const n = got.length && 'הסחורה שהזמנת מהשוק הגיעה: ' + got.map(d => C.heCount(d.id, d.n)).join(', ') + '.'; if (n) toast(n); step(); }
+  function day() { const got = C.nextDay(st); save(); view.redraw(); hud(); const n = got.length && 'הסחורה שהזמנת מהשוק הגיעה: ' + got.map(d => C.heCount(d.id, d.n)).join(', ') + '.'; if (n) toast(n); step(); }
   function bag() { const l = mine(); box(`<h2>המחסן</h2>${l.length ? `<div class="cshelf">${l.map(id => `<div class="cgood">${img(id)}<span>${C.heName(id)}</span><b>${st.goods[id]}</b></div>`).join('')}</div>` : '<p style="margin-top:8px">המחסן ריק. חומרים אפשר לקנות בשוק.</p>'}${st.due.length ? `<p style="margin-top:10px">הסחורה שתגיע מחר: ${st.due.map(d => C.heCount(d.id, d.n)).join(', ')}</p>` : ''}<div class="acts"><button class="main" data-a="close">סגירה</button></div>`); }
 
-  function word(v, b) {
-    const w = dict(v), id = w?.id && me.ix.items.has(w.id) ? w.id : null; $('.ctip')?.remove(); if (!w) return; b.insertAdjacentHTML('beforeend', `<span class="ctip" dir="rtl">${esc(w.he)}</span>`); const t = $('.ctip'), r = t.getBoundingClientRect(); const f = box$().getBoundingClientRect(), L = Math.max(8, f.left + 24), R = Math.min(innerWidth - 8, f.right - 24); if (r.left < L) t.style.marginLeft = 2 * (L - r.left) + 'px'; if (r.right > R) t.style.marginLeft = 2 * (R - r.right) + 'px'; if (me.sound) play(v === 'I' ? v : v.toLowerCase());
-    clearTimeout(gone); gone = setTimeout(() => t.remove(), 3200); if (talk) talk.help.add(id || 'x:' + v.toLowerCase()); const t0 = b.closest('.ctext')?.dataset.t; if (id && t0 && known(id) && !been('h', t0)) { note('h', t0); save(); if (t0 === talk?.key) lost('h'); } if (id && !me.an.rec.r.get(id)?.done) st.help = [...st.help.filter(z => z !== id), id].slice(-20);
+  async function word(v, b) {
+    const w = await look(v), id = w?.id && bank.has(w.id) ? w.id : null; $('.ctip')?.remove(); if (!w || !b.isConnected) return; b.insertAdjacentHTML('beforeend', `<span class="ctip" dir="rtl">${esc(w.he)}</span>`); const t = $('.ctip'), r = t.getBoundingClientRect(); const f = box$().getBoundingClientRect(), L = Math.max(8, f.left + 24), R = Math.min(innerWidth - 8, f.right - 24); if (r.left < L) t.style.marginLeft = 2 * (L - r.left) + 'px'; if (r.right > R) t.style.marginLeft = 2 * (R - r.right) + 'px'; if (fe.sound) play(v === 'I' ? v : v.toLowerCase());
+    clearTimeout(gone); gone = setTimeout(() => t.remove(), 3200); if (talk) talk.help.add(id || 'x:' + v.toLowerCase()); const t0 = b.closest('.ctext')?.dataset.t; if (id && t0 && known(id) && !been('h', t0)) { note('h', t0); save(); if (t0 === talk?.key) lost('h'); } if (id && !['done', 'due'].includes(bank.get(id).state)) st.help = [...st.help.filter(z => z !== id), id].slice(-20);
   }
   const redraw = () => ({ pack: drawPack, recipe: drawRecipe, guest: drawGuest }[win.kind] || drawOffer)();
   function bump(v, by) {
@@ -245,14 +254,14 @@ const CityGame = (() => {
   function enter(b, say) { if (C.has(st, b)) return b === 'grocery' ? close() : shop(b, say); const B = C.BUILD[b]; frame(`<div class="cbody"><h2>לפתוח את ${B.he}?</h2><p>השיפוץ עולה ${cash(B.cost)}. ${b === 'grocery' ? 'אחרי הפתיחה אפשר יהיה למכור בדוכן גם תפוחים, תה וסבון.' : 'אחרי הפתיחה אפשר יהיה לבנות כיסאות וקופסאות ולמכור אותם.'}</p><div class="acts"><button class="main" data-a="c_fix" data-v="${b}" ${st.coins < B.cost ? 'disabled' : ''}>לפתוח</button>${x}</div></div>`); }
 
   const acts = {
-    city: open, c_zoom: v => view.zoom(+v), c_word: word, c_ear: v => play(v), c_hear: v => me.sound ? play(v) : toast('משחקים עכשיו בשקט'), c_next: () => win.next(), c_reply: (v, b) => win.reply(+v, b), c_give: () => win.give(), c_close: close, c_go: v => go[v](), c_bag: bag, c_sound() { me.sound = !me.sound; try { localStorage['sound-' + me.kid.id] = me.sound ? '1' : '0'; } catch { /* נשמר רק עד היציאה */ } hush(); hud(); if (win.kind === 'guest' && win.quiet && !me.sound) { win.quiet = 0; talk.s = 'r'; drawGuest(); } },
+    exit: () => fe.exit(), close: () => dlg.close(), c_zoom: v => view.zoom(+v), c_word: word, c_ear: v => play(v), c_hear: v => fe.sound ? play(v) : toast('משחקים עכשיו בשקט'), c_next: () => win.next(), c_reply: (v, b) => win.reply(+v, b), c_give: () => win.give(), c_close: close, c_go: v => go[v](), c_bag: bag, c_sound() { fe.sound = !fe.sound; fe.quiet(!fe.sound); hush(); hud(); if (win.kind === 'guest' && win.quiet && !fe.sound) { win.quiet = 0; talk.s = 'r'; drawGuest(); } },
     c_paper: () => paper(), c_news: () => paper(1), c_list() { list = !list; hud(); $('#cgoal button').focus(); }, c_told: told, c_prev: () => win.prev(), c_skip: () => win.skip(), c_start: crates, c_label: v => { win.on = +v; drawCrates(); }, c_crate: v => crate(+v), c_work: work, c_chore() { C.chore(st); save(); close(); }, c_market: () => market(), c_offer: v => offer(+v), c_less: v => bump(v, -1), c_more: v => bump(v, 1), c_more5: () => bump('pay', 5), c_pay: pay, c_pack: v => pack(+v), c_send: send,
     c_recipe: recipe, c_time: v => { win.time = +v; drawRecipe(); }, c_stepx: v => { win.color = colorOf(win.g); win.steps = win.steps.includes(v) ? win.steps.filter(s => s !== v) : [...win.steps, v]; drawRecipe(); }, c_make: make, c_again: again, c_price: (v, b) => { st.price[v] = +b.dataset.n; save(); stall(); }, c_sign: sign, c_tile: v => tile(+v), c_openstall: openStall, c_endday: endStall, c_shut: endStall,
     c_serve: serve, c_none: none, c_again1: () => play(win.g.en), c_read() { talk.s = 'r'; win.quiet = 0; drawGuest(); }, c_nextguest() { st.guest++; guestNext(); }, c_build(v) { C.build(st, v); save(); evening('סם כבר מתחיל לעבוד על זה.'); }, c_tale: tale, c_day: day, c_fix(v) { C.build(st, v); save(); view.redraw(); close(); toast(`${C.BUILD[v].he} פתוחה`); }
   };
-  // הכרטיס במסך הבית
-  // כל יום עם הסוד שנשאר פתוח בערב שלפניו
+  // השורה שבכרטיס המשחק: כל יום עם הסוד שנשאר פתוח בערב שלפניו
   const HOOK = ['', 'קיבלת מפתח לרחוב נטוש. ויש מישהו שלא רוצה שתדע למה כולם ברחו.', 'מאחורי התנור הישן הסתתר פתק. מי כתב אותו, ולמה הוא ברח?', 'דן הזקן יודע מה קרה כאן, אבל הוא לא מוכן לדבר.', 'שנים עשר כיסאות מחכים כבר עשרים שנה. למה אף אחד לא בא לקחת אותם?', 'באמצע הלילה נדלק אור במגדלור. מי הדליק אותו?', 'במכתב כתוב שהנמל נסגר. אבל אף אחד ברחוב לא סגר אותו. מי שלח את המכתב?', 'החוזה הישן עדיין מוסתר איפשהו בשוק. בינתיים, הלקוחות כבר מחכים לך.'];
-  const tile0 = () => { const s = C.last(me.log); return `<button class="tile citytile" data-a="city"><div>${s ? `<span>יום ${s.day}, ${cash(s.coins)} בקופה</span>` : ''}<b>הרחוב הראשון</b><span>${HOOK[Math.min(s?.day || 1, HOOK.length - 1)]}</span></div></button>`; };
-  return { acts, tile: tile0, get state() { return st; }, get win() { return win; } };
+  document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || !fe) return; (async () => acts[b.dataset.a](b.dataset.v, b))().catch(fail); });
+  (async () => { fe = await FE.start(); stock(); fe.on('words', stock); fe.on('close', () => st && !/^(open|close)$/.test(st.step) && JSON.stringify(st) !== kept ? put() : null); fe.on('sound', () => { if (view) hud(); }); await Promise.all([document.fonts?.ready, ...KEYS.map(k => look(k))]); open(); fe.playing(); })();
+  return { get state() { return st; }, get win() { return win; }, get fe() { return fe; }, look, stock };
 })();
