@@ -58,7 +58,7 @@ svg{display:block;width:100%;height:auto;overflow:visible}
 .tile .art{margin-top:auto;padding:4px 0 0}
 .tile .art svg{max-width:330px;margin:auto}.tile.dark{color:#10363f}
 .tile.hero{grid-column:span 8;flex-direction:row;align-items:center;min-height:210px}
-.hero div{position:relative;z-index:1;flex:1;padding:18px 8px 18px 0}.hero b{font-size:clamp(27px,5vw,42px);display:block}
+.hero div{position:relative;z-index:1;flex:1;padding:18px 8px 18px 0}.hero div>span{display:block}.hero b{font-size:clamp(27px,5vw,42px);display:block}
 .hero .art{flex:0 0 50%;align-self:flex-end;padding:0;max-width:400px;margin:0 auto}
 .hero .go{display:inline-block;background:#fff;color:#10363f;border-radius:99px;padding:9px 24px;margin:14px 18px 0;font-weight:600;font-size:18px}
 .shelf{margin-top:22px;background:var(--paper);border-radius:26px;padding:18px}
@@ -149,7 +149,7 @@ img.a{display:block;width:100%;height:auto;aspect-ratio:1}
 .tale{max-width:62ch;margin-inline:auto}.tale span{cursor:pointer;border-radius:6px}.tale span:hover{background:var(--soft)}.tale .now{background:var(--sun);color:#10363f}
 .heb{background:var(--soft);border-radius:14px;padding:9px 16px;min-height:48px;position:sticky;bottom:0}
 .chips .t{font-size:22px}.chips .hint{outline:5px solid var(--coral)}.list{display:grid;gap:10px;margin-top:14px}.list .opt{font-size:19px}.list .opt.good::before{content:attr(data-n)}
-.soon{color:var(--ink);margin-top:14px;font-weight:500}.boss{grid-column:span 12!important;background:#0f5561;flex-direction:row;align-items:center;padding:14px 18px;gap:14px}.boss img.a{width:74px;flex:none}.boss b,.boss span{padding:0;display:block}
+.boss{grid-column:span 12!important;background:#0f5561;flex-direction:row;align-items:center;padding:14px 18px;gap:14px}.boss img.a{width:74px;flex:none}.boss b,.boss span{padding:0;display:block}
 .shelf li b{display:block;font-weight:500}.shelf .txtw{height:62px;display:grid;place-items:center;background:var(--soft);border-radius:14px;font-size:18px;direction:ltr;overflow:hidden}.shelf img.a{width:62px;margin:auto}
 .err{color:var(--bad);font-weight:500;min-height:26px;font-size:16px;margin-top:6px}.fix{width:100%;height:120px;direction:rtl}
 .code2{font-size:34px;font-weight:600;letter-spacing:5px;direction:ltr;text-align:center;background:var(--soft);border-radius:16px;padding:12px;margin:14px 0}

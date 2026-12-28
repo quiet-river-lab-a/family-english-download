@@ -24,8 +24,8 @@
   const STEPS = { cut: 'Cut', build: 'Build', paint: 'Paint', wash: 'Wash' };
   const BUILD = {
     bakery: { he: 'המאפייה', cost: 10, day: 1, story: 1 }, grocery: { he: 'המכולת', cost: 20, day: 2, story: 1 }, carpentry: { he: 'הנגרייה', cost: 30, day: 3, story: 1 },
-    lamps: { he: 'פנסי רחוב', en: 'Street lamps', cost: 15, day: 1, fx: 'עוד לקוח בכל יום' }, flowers: { he: 'עציצים ועצים', en: 'Flowers and trees', cost: 15, day: 2, fx: 'עוד לקוח בכל יום' }, oven: { he: 'תנור גדול', en: 'A bigger oven', cost: 30, day: 3, fx: 'עוד שניים בכל אפייה' },
-    cart: { he: 'עגלת משלוחים', en: 'A delivery cart', cost: 25, day: 3, fx: 'כל משלוח לוקח רבע שעה' }, houses: { he: 'תיקון הבית הישן', en: 'Fix the old house', cost: 45, day: 4, fx: 'משפחה עוברת לרחוב, ועוד שני לקוחות בכל יום' }, fountain: { he: 'מזרקה', en: 'A fountain', cost: 60, day: 5, fx: 'הלקוחות נשארים, ומשלמים עוד מטבע' }
+    lamps: { he: 'פנסי רחוב', en: 'Street lamps', cost: 15, day: 1, fx: 'לקוח נוסף בכל יום' }, flowers: { he: 'עציצים ועצים', en: 'Flowers and trees', cost: 15, day: 2, fx: 'לקוח נוסף בכל יום' }, oven: { he: 'תנור גדול', en: 'A bigger oven', cost: 30, day: 3, fx: 'שתי יחידות נוספות בכל אפייה' },
+    cart: { he: 'עגלת משלוחים', en: 'A delivery cart', cost: 25, day: 3, fx: 'כל משלוח אורך רק רבע שעה' }, houses: { he: 'תיקון הבית הישן', en: 'Fix the old house', cost: 45, day: 4, fx: 'משפחה חדשה עוברת לגור ברחוב, ומגיעים שני לקוחות נוספים בכל יום' }, fountain: { he: 'מזרקה', en: 'A fountain', cost: 60, day: 5, fx: 'הלקוחות נהנים להישאר ברחוב, וכל אחד משלם מטבע נוסף' }
   };
   const TIME = { start: 480, end: 1080, buy: 20, bake: 40, work: 40, send: 30 }; // בדקות. היום מתחיל בשמונה ונגמר בשש
   // מה מיוחד בכל יום. want: מה מבקשים היום. dear: מה יקר היום, והעיתון של אתמול הזהיר
@@ -42,6 +42,18 @@
   function rnd(key) { let h = 1779033703 ^ key.length; for (const c of key) { h = Math.imul(h ^ c.charCodeAt(0), 3432918353); h = h << 13 | h >>> 19; } return () => { h = h + 0x6d2b79f5 | 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   const from = (r, a) => a[Math.floor(r() * a.length)], cap = s => s[0].toUpperCase() + s.slice(1), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const split = id => { const [g, c] = id.split('.'); return { g, c, G: GOODS[g] }; }, idOf = (g, c) => c ? g + '.' + c : g;
+  // העברית של כל סחורה: יחידה ורבים לבד, יחידה ורבים עם השם, ומין היחידה. the: השם המיודע. ok: מה אומרים כשזה הצליח. more: מה אפשר לאפות או לבנות
+  const HEB = {
+    flour: ['שק', 'שקים', 'שק קמח', 'שקי קמח', 0, { the: 'הקמח' }], milk: ['בקבוק', 'בקבוקים', 'בקבוק חלב', 'בקבוקי חלב', 0, { the: 'החלב' }], sugar: ['שק', 'שקים', 'שק סוכר', 'שקי סוכר', 0, { the: 'הסוכר' }], egg: ['ביצה', 'ביצים', 'ביצה', 'ביצים', 1, { the: 'הביצים', many: 1 }], wood: ['קורה', 'קורות', 'קורת עץ', 'קורות עץ', 1, { the: 'העץ' }],
+    apple: ['תפוח', 'תפוחים', 'תפוח', 'תפוחים', 0, { the: 'התפוחים', many: 1 }], tea: ['שקית', 'שקיות', 'שקית תה', 'שקיות תה', 1, { the: 'התה' }], soap: ['סבון', 'סבונים', 'סבון', 'סבונים', 0, { the: 'הסבון' }], honey: ['צנצנת', 'צנצנות', 'צנצנת דבש', 'צנצנות דבש', 1, { the: 'הדבש' }],
+    bread: ['כיכר', 'כיכרות', 'כיכר לחם', 'כיכרות לחם', 1, { ok: 'הלחם יצא מעולה!', more: 'לאפות לחם' }], applecake: ['עוגה', 'עוגות', 'עוגת תפוחים', 'עוגות תפוחים', 1, { ok: 'עוגות התפוחים יצאו מעולות!', more: 'לאפות עוגות תפוחים' }], honeycake: ['עוגה', 'עוגות', 'עוגת דבש', 'עוגות דבש', 1, { ok: 'עוגות הדבש יצאו מעולות!', more: 'לאפות עוגות דבש' }],
+    chair: ['כיסא', 'כיסאות', 'כיסא', 'כיסאות', 0, { ok: 'הכיסא יצא מעולה!', more: 'לבנות כיסאות' }], box: ['קופסה', 'קופסאות', 'קופסה', 'קופסאות', 1, { ok: 'הקופסאות יצאו מעולות!', more: 'לבנות קופסאות' }], table: ['שולחן', 'שולחנות', 'שולחן', 'שולחנות', 0, { ok: 'השולחן יצא מעולה!', more: 'לבנות שולחנות' }]
+  };
+  const HOW = [['', 'אחד', 'שני', 'שלושה', 'ארבעה', 'חמישה', 'שישה', 'שבעה', 'שמונה', 'תשעה', 'עשרה'], ['', 'אחת', 'שתי', 'שלוש', 'ארבע', 'חמש', 'שש', 'שבע', 'שמונה', 'תשע', 'עשר']], MANY = [{ red: 'אדומים', blue: 'כחולים', green: 'ירוקים', white: 'לבנים' }, { red: 'אדומות', blue: 'כחולות', green: 'ירוקות', white: 'לבנות' }];
+  // כמה יש, בעברית תקינה: כיכר לחם אחת, שני שקי קמח, 12 קופסאות אדומות. short: בלי שם הסחורה, ובספרות
+  function heCount(id, n, short) { const { g, c } = split(id), H = HEB[g], f = H[4], col = c ? ' ' + (n === 1 ? (f ? FEM : COLORS)[c] : MANY[f][c]) : ''; return n === 1 ? `${H[short ? 0 : 2]}${col} ${HOW[f][1]}` : `${short ? n : HOW[f][n] || n} ${H[short ? 1 : 3]}${col}`; }
+  // מה חסר למתכון מוכר: "נגמרו הקמח והחלב", או "אין מספיק ביצים"
+  function heLack(st, g) { const l = Object.entries(RECIPES[g].use).filter(([u, m]) => (st.goods[u] || 0) < m).map(x => x[0]), and = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' ו' + a.at(-1); return l.every(u => !st.goods[u]) ? `${l.length > 1 || HEB[l[0]][5].many ? 'נגמרו' : 'נגמר'} ${and(l.map(u => HEB[u][5].the))}` : `אין מספיק ${and(l.map(u => GOODS[u].he))}`; }
   const heName = id => { const { c, G } = split(id); return G.he + (c ? ' ' + (G.fem ? FEM : COLORS)[c] : ''); };
   const num = n => NUM[n] || String(n), name = (id, n) => { const { c, G } = split(id); return (c ? c + ' ' : '') + (n === 1 ? G.one : G.many); }, amount = (id, n) => `${num(n)} ${name(id, n)}`, list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
   const bare = id => { const { g, c } = split(id); return (c ? c + ' ' : '') + (g === 'applecake' ? 'apple cake' : g === 'honeycake' ? 'honey cake' : GOODS[g].key); }, coins = n => `${num(n)} ${n === 1 ? 'coin' : 'coins'}`;
@@ -116,15 +128,15 @@
   const keysOf = items => [...new Set(items.flatMap(x => { const { c, G } = split(x.id); return [G.key, G.also, c, num(x.n)]; }).filter(Boolean))];
 
   /* ---- מצב המשחק ---- */
-  const fresh = (run = 1) => ({ v: 1, run, day: 1, step: 'open', min: TIME.start, coins: 40, rep: 0, goods: {}, due: [], orders: {}, built: [], books: [], price: {}, sign: 0, help: [], adj: { r: 0, l: 0, w: 0 }, row: { r: 0, l: 0, w: 0 }, sum: { in: 0, out: 0, sold: 0, sent: 0, bad: 0 }, pages: 0, at: 0 });
+  const fresh = (run = 1) => ({ v: 1, run, day: 1, step: 'open', min: TIME.start, coins: 40, rep: 0, goods: {}, due: [], orders: {}, built: [], books: [], price: {}, sign: 0, help: [], once: [], tall: {}, adj: { r: 0, l: 0, w: 0 }, row: { r: 0, l: 0, w: 0 }, sum: { in: 0, out: 0, sold: 0, sent: 0, bad: 0, solo: 0 }, pages: 0, at: 0 });
   // מה שמגיע מהקובץ נבדק כאן. מה שלא במבנה המוכר לא נכנס
   function load(x) {
     if (!x || typeof x !== 'object' || x.v !== 1) return null; const s = fresh(), int = (v, a, b, d) => Number.isInteger(v) && v >= a && v <= b ? v : d, okId = i => { const { g, c, G } = split(String(i)); return Object.hasOwn(GOODS, g) && (G.color ? Object.hasOwn(COLORS, c) : c === undefined); };
     s.run = int(x.run, 1, 1e6, 1); s.day = int(x.day, 1, 1e5, 1); s.step = ['open', 'work', 'stall', 'close', 'sum'].includes(x.step) ? x.step : 'open'; s.min = int(x.min, TIME.start, TIME.end, TIME.start); s.coins = int(x.coins, 0, 1e7, 0); s.rep = int(x.rep, 0, 1e6, 0); s.sign = int(x.sign, 0, 1e5, 0); s.pages = int(x.pages, 0, 99, 0); s.at = int(x.at, 0, 1e9, 0); s.guest = int(x.guest, 0, 99, 0); s.many = int(x.many, 0, 12, 0);
     for (const [k, v] of Object.entries(x.goods || {})) if (okId(k) && int(v, 1, 9999, 0)) s.goods[k] = v; s.due = (Array.isArray(x.due) ? x.due : []).filter(d => d && okId(d.id) && int(d.n, 1, 9999, 0) && int(d.day, 1, 1e5, 0)).map(d => ({ id: d.id, n: d.n, day: d.day }));
     for (const [k, v] of Object.entries(x.orders || {})) if (/^\d$/.test(k) && ['done', 'late'].includes(v)) s.orders[k] = v; s.built = (Array.isArray(x.built) ? x.built : []).filter(b => Object.hasOwn(BUILD, b)); s.books = (Array.isArray(x.books) ? x.books : []).filter(b => Object.hasOwn(RECIPES, b));
-    for (const [k, v] of Object.entries(x.price || {})) if (Object.hasOwn(GOODS, k) && GOODS[k].price && [-1, 0, 1].includes(v)) s.price[k] = v; s.help = (Array.isArray(x.help) ? x.help : []).filter(w => typeof w === 'string' && w.length < 60).slice(-20);
-    for (const k of 'rlw') { s.adj[k] = int(x.adj?.[k], -2, 2, 0); s.row[k] = int(x.row?.[k], -9, 9, 0); } for (const k of Object.keys(s.sum)) s.sum[k] = int(x.sum?.[k], 0, 1e7, 0); return s;
+    for (const [k, v] of Object.entries(x.price || {})) if (Object.hasOwn(GOODS, k) && GOODS[k].price && [-1, 0, 1].includes(v)) s.price[k] = v; s.help = (Array.isArray(x.help) ? x.help : []).filter(w => typeof w === 'string' && w.length < 60).slice(-20); s.once = (Array.isArray(x.once) ? x.once : []).filter(w => /^[hxprv][a-z0-9]{1,10}$/.test(w)).slice(-120);
+    for (const k of 'rlw') { if (int(x.tall?.[k], 1, 3, 0)) s.tall[k] = x.tall[k]; s.adj[k] = int(x.adj?.[k], -2, 2, 0); s.row[k] = int(x.row?.[k], -9, 9, 0); } for (const k of Object.keys(s.sum)) s.sum[k] = int(x.sum?.[k], 0, 1e7, 0); return s;
   }
   // השמירות הן שורות ביומן התשובות של הילד, ולכן הן מגובות ומאוחדות בין מחשבים כמו התשובות. הכי מתקדמת קובעת
   const newer = (a, b) => a.run - b.run || a.day - b.day || a.at - b.at;
@@ -150,9 +162,24 @@
   function serve(st, G, gave, quick) { // לקוח בדוכן
     const bad = compare([{ id: G.id, n: G.n }], gave); if (bad.length) { st.sum.bad++; return { bad }; } add(st, G.id, -G.n); const tip = quick ? 1 : 0; earn(st, G.pay + tip); st.sum.sold += G.n; st.rep++; return { bad, pay: G.pay, tip };
   }
+  const solo = (st, n) => { earn(st, n); st.sum.solo += n; }, tag = t => { let h = 7; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h.toString(36); }; // תוספת למי שהבין לבד, וסימן קצר לכל טקסט
+  /* ---- מה עושים עכשיו ---- */
+  // הצעד הבא של היום: do מה עושים, at לאן הולכים, ו-g או i הסחורה או ההזמנה. more: ההזמנות מאחורינו, וזה בשביל הדוכן. st.once זוכר איזו הזמנה כבר נקראה (r) ואיזה מתכון כבר נפתח (v)
+  function towards(st, id, n, top = id) { // הצעד הראשון בדרך אל n יחידות. null: כבר יש. no: היום זה לא אפשרי
+    const { g, G } = split(id), R = RECIPES[g], miss = n - (st.goods[id] || 0); if (miss <= 0) return null;
+    if (!open(st).includes(g)) return BUILD[G.at] && BUILD[G.at].day <= st.day && st.coins >= BUILD[G.at].cost ? { do: 'open', at: G.at, g } : { no: 1 }; if (!R) return st.coins >= cost(g, st.day) * miss && st.min + TIME.buy <= TIME.end - 60 ? { do: 'buy', at: 'market', g, top } : { no: 1 };
+    const known = st.books.includes(g); if (!known && !st.once.includes('v' + g)) return { do: 'read', at: G.at, g }; const k = known ? Math.ceil(miss / batch(st, g)) : 1;
+    let first = null; for (const [u, m] of Object.entries(R.use)) { const x = towards(st, u, m * k, id); if (x?.no) return x; first ||= x; } return first || (canWork(st, minutes(g)) ? { do: 'make', at: G.at, g } : { no: 1 });
+  }
+  function next(st) {
+    const left = plan(st.day).orders.map((_, i) => order(st.day, i)).filter(o => !st.orders[o.i] && canWork(st, TIME.send)), unread = left.find(o => !st.once.includes('r' + o.i)); if (unread) return { do: 'orders', at: 'orders', i: unread.i };
+    for (const o of left) { let x = null; for (const z of o.items) { const y = towards(st, z.id, z.n); if (y?.no) { x = y; break; } x ||= y; } if (!x) return { do: 'send', at: 'orders', i: o.i }; if (!x.no) return { ...x, i: o.i }; }
+    const have = forSale(st).reduce((a, g) => a + stock(st, g).reduce((b, id) => b + st.goods[id], 0), 0); if (have < 8 && st.min < 14 * 60) { const x = towards(st, 'bread', (st.goods.bread || 0) + 1); if (x && !x.no) return { ...x, more: 1 }; }
+    return have ? { do: 'stall', at: 'stall' } : { do: 'end', at: 'stall' };
+  }
   const build = (st, b) => { spend(st, BUILD[b].cost); st.built.push(b); };
   const offerBuild = st => Object.keys(BUILD).filter(b => !BUILD[b].story && BUILD[b].day <= st.day && !has(st, b));
-  function nextDay(st) { st.day++; st.step = 'open'; st.min = TIME.start; st.orders = {}; st.sum = { in: 0, out: 0, sold: 0, sent: 0, bad: 0 }; st.guest = 0; st.many = 0; for (const d of st.due.filter(d => d.day <= st.day)) add(st, d.id, d.n); const got = st.due.filter(d => d.day <= st.day); st.due = st.due.filter(d => d.day > st.day); return got; }
+  function nextDay(st) { st.day++; st.step = 'open'; st.min = TIME.start; st.orders = {}; st.sum = { in: 0, out: 0, sold: 0, sent: 0, bad: 0, solo: 0 }; st.once = []; st.tall = {}; st.guest = 0; st.many = 0; for (const d of st.due.filter(d => d.day <= st.day)) add(st, d.id, d.n); const got = st.due.filter(d => d.day <= st.day); st.due = st.due.filter(d => d.day > st.day); return got; }
   // מי שנשאר בלי כסף ובלי סחורה מקבל עבודה קטנה, כדי שאף פעם לא נתקעים
   const broke = st => st.coins < 8 && !forSale(st).some(g => stock(st, g).length);
   function chore(st) { earn(st, 12); pass(st, 60); }
@@ -163,5 +190,5 @@
     const h = level(st, s, stage); st.row[s] = ok ? Math.max(0, st.row[s]) + 1 : Math.min(0, st.row[s]) - 1; if (st.row[s] >= 4 && h < 3) { st.adj[s]++; st.row[s] = 0; return 1; } if (st.row[s] <= -2 && h > 1) { st.adj[s]--; st.row[s] = 0; return -1; } return 0;
   }
   function sign(st, h) { const g = [...plan(st.day).want, ...Object.keys(S.SIGNS)].find(g => S.SIGNS[g] && open(st).includes(g)); return { g, en: S.SIGNS[g][h - 1][0], he: S.SIGNS[g][h - 1][1] }; }
-  return { NUM, COLORS, GOODS, RECIPES, STEPS, BUILD, TIME, PLAN, story: S, rnd, split, idOf, heName, num, coins, amount, bare, clock, hour, has, open, plan, cost, news, order, orderText, offers, offerText, total, gets, forSale, stock, crowd, guest, priceOf, compare, keysOf, fresh, load, last, newer, add, pass, canWork, buy, wrongs, batch, minutes, most, make, send, serve, build, offerBuild, nextDay, broke, chore, level, learned, sign, spend, earn };
+  return { NUM, COLORS, GOODS, RECIPES, STEPS, BUILD, TIME, PLAN, story: S, rnd, split, idOf, heName, heCount, heLack, HEB, num, coins, amount, bare, clock, hour, has, open, plan, cost, news, order, orderText, offers, offerText, total, gets, forSale, stock, crowd, guest, priceOf, compare, keysOf, fresh, load, last, newer, add, pass, canWork, buy, wrongs, batch, minutes, most, make, send, serve, build, offerBuild, nextDay, towards, next, broke, chore, level, learned, sign, spend, earn, solo, tag };
 });
