@@ -163,7 +163,7 @@ main{overflow-anchor:none}
 
 .upbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px}
 /* רשימות מילים */
-.wbox{margin-top:12px}.wadd{font-size:19px;min-height:52px}.sug{display:grid;gap:6px}.sug:not(:empty){margin:8px 0 12px}.sug p,.missing{color:var(--mute);font-size:16px}.missing{margin-top:10px}
+.wbox{margin-top:12px}.wadd{font-size:19px;min-height:52px}.par.typing .wadd{scroll-margin-top:12px}.par.typing::after{content:'';display:block;height:55vh}.sug{display:grid;gap:6px}.sug:not(:empty){margin:8px 0 12px}.sug p,.missing{color:var(--mute);font-size:16px}.missing{margin-top:10px}
 .sug button:not(.main){display:flex;align-items:center;gap:12px;background:var(--soft);border:2px solid transparent;border-radius:14px;padding:8px 14px;min-height:50px;text-align:start}.sug button[aria-selected=true]{border-color:var(--teal)}.sug button:disabled{opacity:.55;cursor:default}.sug b{font-weight:600;font-size:19px}
 .own{display:grid;gap:10px;justify-items:start}.own label{width:100%}
 .wl{margin-top:10px}.x{width:40px;min-height:40px;display:grid;place-items:center;color:var(--mute);flex:none;border-radius:50%}.x svg{width:18px}.x:hover{color:var(--bad)}.wl .whe{width:150px}

@@ -340,7 +340,7 @@ ${have.map(p => kidItem(k, p)).join('') || '<p class="none2">עוד לא שוי�
 }
 /* רשימות מילים: שורת הקלדה עם הצעות, ומתחתיה המילים. owner הוא lib/<מזהה> */
 const boxOf = b => b.closest('[data-o]'), stateOf = o => (P.W ??= {})[o] ??= { sug: [], on: -1, miss: [] };
-const wordsBox = o => `<div class="wbox" data-o="${o}"><input class="txt wadd" dir="rtl" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="s-${o}" aria-label="הוספת מילה" placeholder="כותבים מילה, באנגלית או בעברית" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><div class="sug" id="s-${o}" role="listbox" aria-label="הצעות"></div><div class="wl">${wordList(o)}</div></div>`;
+const wordsBox = o => `<div class="wbox" data-o="${o}"><input class="txt wadd" dir="rtl" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="s-${o}" aria-label="הוספת מילה" placeholder="מילה או רשימה, באנגלית או בעברית" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><div class="sug" id="s-${o}" role="listbox" aria-label="הצעות"></div><div class="wl">${wordList(o)}</div></div>`;
 function wordList(o) {
   const l = [...(P.D.words[o] || [])].reverse(), W = stateOf(o), items = l.map(w => ({ id: Learn.wordId(w), kind: 'word', en: w.en, he: w.he }));
   return `${W.undo ? `<div class="row undo"><span>המילה ${en(W.undo.en)} הוסרה</span><button class="sub" data-a="wundo">להחזיר</button></div>` : ''}${W.miss.length ? `<p class="missing">את המילים האלה התוכנה לא מכירה, וחסר להן פירוש:</p>${W.miss.map((m, i) => `<div class="row"><span>${en(m)}</span><input class="txt whe" data-v="${i}" aria-label="הפירוש של ${esc(m)}" placeholder="הפירוש בעברית" maxlength="60" autocomplete="off" enterkeyhint="done"><button class="sub" data-a="whe" data-v="${i}">הוספה</button><button class="sub" data-a="wskip" data-v="${i}" aria-label="ויתור על ${esc(m)}">ויתור</button></div>`).join('')}` : ''}
@@ -369,17 +369,20 @@ function examBox(kid, p, title) {
   box(`<h2>הכנה למבחן</h2><p style="margin-top:8px"><b>${esc(title)}</b>, אצל ${esc(k.name)}</p><p style="margin-top:8px">כל החומר ממשיך לחזור במשחקים, גם מה שכבר נרכש. מה שטועים בו חוזר יותר. בסיפור או באנסין חוזרים גם על הקריאה ועל השאלות. הילד לא רואה שזו הכנה למבחן.</p><label style="display:block;margin-top:14px">יום המבחן, לא חובה<input class="txt" type="date" id="until" min="${today()}" value="${esc(a.until || '')}"></label><p style="color:var(--mute);font-size:16px;margin-top:6px">ביום שאחרי המבחן ההכנה נגמרת לבד. בלי תאריך היא נמשכת עד שמסיימים אותה כאן.</p><p class="err" id="err"></p><div class="acts" style="margin-top:4px"><button class="main" data-a="examon">${a.state === 'exam' ? 'שמירה' : 'הפעלה'}</button>${a.state === 'exam' ? '<button class="sub" data-a="examoff">סיום ההכנה</button>' : ''}${close}</div>`);
 }
 const cross = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
-const latin = t => t.replace(/’/g, "'").replace(/\s+/g, ' ').trim();
+const latin = t => t.replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/’/g, "'").replace(/\s+/g, ' ').trim();
 function drawSug(box, keep) {
-  const o = box.dataset.o, W = stateOf(o), t = latin($$('.wadd').find(x => box.contains(x)).value), e = box.querySelector('.sug'), inp = box.querySelector('.wadd'), have = new Set((P.D.words[o] || []).map(Learn.wordId)); let h = ''; inp.dir = t ? 'auto' : 'rtl';
-  if (!keep) { W.many = /[,;]/.test(t) ? Learn.parse(BASE, t) : null; W.sug = W.many ? [] : Learn.suggest(BASE, t); W.on = W.sug[0]?.exact && !have.has(W.sug[0].id) ? 0 : -1; W.own = ''; }
-  if (W.many) { const n = W.many.add.length + W.many.miss.length; if (n) h = `<button data-a="wmany"><b>${n === 1 ? 'להוסיף מילה אחת' : `להוסיף ${n} מילים`}</b></button>`; }
-  else if (t) {
+  const o = box.dataset.o, W = stateOf(o), t = latin($$('.wadd').find(x => box.contains(x)).value), e = box.querySelector('.sug'), inp = box.querySelector('.wadd'), have = new Set((P.D.words[o] || []).map(Learn.wordId)), dir = t ? 'auto' : 'rtl'; let h = ''; if (inp.dir !== dir) inp.dir = dir;
+  if (!keep) { const m = Learn.typed(BASE, t); W.pre = m.pre; W.many = m.all; W.sug = m.sug; W.last = m.last; W.split = m.split; W.on = W.sug[0]?.exact && !have.has(W.sug[0].id) ? 0 : -1; W.own = ''; }
+  const l = W.last, add = W.many ? [...W.many.add.map(w => w.en), ...W.many.miss] : [];
+  if (t) {
+    const part = l && W.sug.length && !W.sug[0].exact && !W.sug[0].close, all = add.length && !part ? `<button data-a="wmany"><b>${add.length === 1 ? 'להוסיף מילה אחת' : `להוסיף ${add.length} מילים`}</b><span class="en" lang="en" dir="ltr">${esc(add.join(', '))}</span></button>` : '', lost = W.many?.lost.length && !part ? `<p>לא נמצאה מילה באנגלית בשביל: ${esc(W.many.lost.join(', '))}</p>` : '';
     h = `${W.sug[0]?.close ? '<p>אולי התכוונתם למילה הזאת?</p>' : ''}${W.sug.map((w, i) => `<button role="option" id="s-${o}-${i}" aria-selected="${i === W.on}" data-a="wpick" data-v="${i}" ${have.has(w.id) ? 'disabled' : ''}><b class="en" lang="en">${esc(w.en)}</b><span>${esc(w.he)}${have.has(w.id) ? ', כבר ברשימה' : ''}</span></button>`).join('')}`;
-    if (/^[A-Za-z][A-Za-z' -]*$/.test(t)) h += W.own ? `<div class="own"><label>הפירוש של ${en(t)} בעברית<input class="txt wown" maxlength="60" autocomplete="off" enterkeyhint="done"></label><button class="main" data-a="wown">הוספה</button></div>` : `<button data-a="wmine"><span>${W.sug.some(w => w.exact) ? 'לכתוב פירוש אחר למילה' : 'להוסיף עם פירוש שלי את המילה'} ${en(t)}</span></button>`;
-    else if (!W.sug.length) h = '<p>לא נמצאה מילה מתאימה. אפשר לכתוב אותה באנגלית, ולהוסיף פירוש</p>';
+    h = !l || W.sug[0]?.exact || !W.sug.length ? all + lost + h : h + all + lost; // כשהמילה האחרונה כבר שלמה, קודם מציעים להוסיף את כולן
+    if (/^[A-Za-z][A-Za-z' -]*$/.test(t)) h += W.own ? `<div class="own"><label>הפירוש של ${en(t)} בעברית<input class="txt wown" maxlength="60" autocomplete="off" enterkeyhint="done"></label><button class="main" data-a="wown">הוספה</button></div>` : `<button data-a="wmine"><span>${W.split ? 'להוסיף כביטוי אחד, עם פירוש שלי, את' : W.sug.some(w => w.exact) ? 'לכתוב פירוש אחר למילה' : 'להוסיף עם פירוש שלי את המילה'} ${en(t)}</span></button>`;
+    else if (!W.many && !W.sug.length && t.length > 1) h = '<p>לא נמצאה מילה מתאימה. אפשר לכתוב אותה באנגלית, ולהוסיף פירוש</p>';
   }
   e.innerHTML = h; inp.setAttribute('aria-expanded', String(!!h)); W.on >= 0 ? inp.setAttribute('aria-activedescendant', `s-${o}-${W.on}`) : inp.removeAttribute('aria-activedescendant'); if (W.own) e.querySelector('.wown').focus();
+  if (h && innerWidth < 700) { inp.closest('.par')?.classList.add('typing'); if (inp.getBoundingClientRect().top > 90) inp.scrollIntoView({ block: 'start' }); } // בטלפון המקלדת מסתירה את החצי התחתון
 }
 // רק הרשימה מצוירת מחדש, כדי שההקלדה והמקלדת בטלפון לא ייקטעו
 async function saveWords(box, e, undo) {
@@ -392,9 +395,9 @@ function showWords(box, undo) {
 const siftBox = b => { if (b.querySelector('.find')) sift(b.querySelector('.grid'), stateOf(b.dataset.o)); };
 const nWords = o => { const n = (P.D.words[o] || []).length; return n === 1 ? 'מילה אחת' : n ? `מילים: ${n}` : 'עוד אין ברשימה מילים'; };
 const slim = ({ en, he, type }) => ({ en, he, type });
-async function addWords(box, l, miss = []) {
+async function addWords(box, l, miss = [], rest = []) {
   const inp = box.querySelector('.wadd'), W = stateOf(box.dataset.o), have = new Set((P.D.words[box.dataset.o] || []).map(Learn.wordId)), fresh = l.filter(w => !have.has(Learn.wordId(w)));
-  if (!await saveWords(box, { add: l.map(slim) })) return; if (miss.length) { W.miss = Learn.uniq([...W.miss, ...miss], Learn.norm); showWords(box); } inp.value = ''; drawSug(box); inp.focus(); if (l.length) toast(!fresh.length ? 'כבר ברשימה' : fresh.length === 1 ? `נוספה המילה ${fresh[0].en}, ${fresh[0].he}` : `נוספו ${fresh.length} מילים`);
+  if (!await saveWords(box, { add: l.map(slim) })) return; if (miss.length) { W.miss = Learn.uniq([...W.miss, ...miss], Learn.norm); showWords(box); } inp.value = rest.join(', '); drawSug(box); inp.focus(); if (l.length) toast(!fresh.length ? 'כבר ברשימה' : fresh.length === 1 ? `נוספה המילה ${fresh[0].en}, ${fresh[0].he}` : `נוספו ${fresh.length} מילים`);
 }
 const nameBox = (t, label, v, go) => { act.donamed = async () => { try { await go($('#lname').value); } catch (e) { return $('#err').textContent = e.message; } dlg.close(); await parent(1); }; box(`<h2>${t}</h2><label style="display:block;margin-top:12px">${label}<input class="txt" id="lname" maxlength="40" autocomplete="off" value="${esc(v)}"></label><p class="err" id="err"></p><div class="acts" style="margin-top:4px"><button class="main" data-a="donamed">שמירה</button>${close}</div>`); $('#lname').focus(); };
 const counts = c => [c.text && `טקסט של ${c.text} משפטים`, c.words && `מילים: ${c.words}`, c.questions && `שאלות: ${c.questions}`, c.events && 'סידור אירועים', c.grammar && `כללי דקדוק: ${c.grammar}`, c.phrases && `ביטויים: ${c.phrases}`].filter(Boolean).join(', ');
@@ -560,7 +563,7 @@ const act = {
   ltype: v => { P.L.type = v; siftLib(); }, lkid: v => { P.L.kid = v; siftLib(); }, lold: () => { P.L.old = !P.L.old; return parent(1); },
   iname: v => nameBox('שינוי השם', 'שם הפריט', itemOf(v).title, t => call('editItem', v, { title: t })), async old1(v) { const on = !itemOf(v).archived; await call('editItem', v, { archived: on }); if (on) P.open = null; await parent(); toast(on ? 'הועבר לארכיון, וההתקדמות נשמרת' : 'הפריט חזר לספרייה'); },
   copy1(v) { const p = itemOf(v), h = holders(v), kids = h.length ? h : P.D.kids; act.docopy = async () => { const id = await call('copyItem', v, $('[name=ck]:checked').value); dlg.close(); P.edit = null; await goItem(id); toast('העותק מוכן, ואפשר לשנות אותו'); }; box(`<h2>עותק לילד אחד</h2><p style="margin-top:8px">העותק יבוא אצל הילד שתבחרו במקום ${esc(p.title)}, באותו מצב ועם אותה התקדמות. אצל האחרים שום דבר לא משתנה.</p>${kids.map((k, i) => `<label class="chk"><input type="radio" name="ck" value="${k.id}" ${i ? '' : 'checked'}>${esc(k.name)}</label>`).join('')}<div class="acts"><button class="main" data-a="docopy">יצירת עותק</button>${close}</div>`); },
-  wpick: (v, b) => { const x = boxOf(b); return addWords(x, [stateOf(x.dataset.o).sug[+v]]); }, wmany: (v, b) => { const x = boxOf(b), m = stateOf(x.dataset.o).many; return addWords(x, m.add, m.miss); },
+  wpick: (v, b) => { const x = boxOf(b), W = stateOf(x.dataset.o); return addWords(x, [...W.pre.add, W.sug[+v]], W.pre.miss, W.pre.lost); }, wmany: (v, b) => { const x = boxOf(b), m = stateOf(x.dataset.o).many; return addWords(x, m.add, m.miss, m.lost); },
   wmine: (v, b) => { const x = boxOf(b); stateOf(x.dataset.o).own = 1; drawSug(x, 1); }, wown: (v, b) => { const x = boxOf(b); return addWords(x, [{ en: latin(x.querySelector('.wadd').value), he: x.querySelector('.wown').value, type: 'own' }]); },
   async whe(v, b) { const x = boxOf(b), W = stateOf(x.dataset.o), m = W.miss[+v], he = x.querySelector(`.whe[data-v="${v}"]`).value; if (!await saveWords(x, { add: [{ en: m, he, type: 'own' }] })) return; W.miss = W.miss.filter(z => z !== m); showWords(x); x.querySelector('.whe')?.focus(); },
   wskip: (v, b) => { const x = boxOf(b), W = stateOf(x.dataset.o); W.miss.splice(+v, 1); showWords(x, W.undo); }, wall: (v, b) => { const x = boxOf(b), W = stateOf(x.dataset.o); W.all = !W.all; showWords(x, W.undo); },
@@ -591,13 +594,13 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => { if (e.target.closest('.tform')) keepText(e.target); if (e.target.id === 'lq') { P.L.q = e.target.value; siftLib(); } if (e.target.matches('.wadd')) drawSug(boxOf(e.target)); if (e.target.matches('.wfind')) { const W = viewOf(e.target); W.find = e.target.value; sift(e.target.closest('.grid'), W); } });
 document.addEventListener('paste', e => { // רשימה שמועתקת עם שורה לכל מילה
-  const t = e.clipboardData?.getData('text') || ''; if (!e.target.matches('.wadd') || !/[\n,;]/.test(t.trim())) return; e.preventDefault(); const m = Learn.parse(BASE, t); run(() => m.add.length || m.miss.length ? addWords(boxOf(e.target), m.add, m.miss) : toast('לא נמצאו כאן מילים באנגלית'));
+  const t = e.clipboardData?.getData('text') || ''; if (!e.target.matches('.wadd') || !/[\n,;]/.test(t.trim())) return; e.preventDefault(); const m = /[A-Za-z]/.test(t) ? Learn.parse(BASE, t) : Learn.typed(BASE, latin(t.trim().replace(/[\n\r]+/g, ','))).all; run(() => m?.add.length || m?.miss.length ? addWords(boxOf(e.target), m.add, m.miss, m.lost) : toast('לא נמצאו כאן מילים שהתוכנה מכירה'));
 });
 function typeWord(e) { // מקלדת בשורת ההקלדה
   const t = e.target, x = boxOf(t); if (e.key === 'Enter') e.preventDefault(); if (t.matches('.wown')) return e.key === 'Enter' && run(() => act.wown(0, t)); if (t.matches('.whe')) return e.key === 'Enter' && run(() => act.whe(t.dataset.v, t));
   const W = stateOf(x.dataset.o), n = W.sug.length; if (e.key === 'Escape') { t.value = ''; return drawSug(x); }
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (n) { e.preventDefault(); W.on = (W.on + (e.key === 'ArrowDown' ? 1 : W.on < 0 ? 0 : -1) + n) % n; drawSug(x, 1); } return; }
-  if (e.key === 'Enter' && t.value.trim()) run(() => W.many ? act.wmany(0, t) : W.on >= 0 ? act.wpick(W.on, t) : x.querySelector('[data-a="wmine"]') && !W.sug.some(w => w.exact) ? act.wmine(0, t) : 0);
+  if (e.key === 'Enter' && t.value.trim()) run(() => W.on >= 0 ? act.wpick(W.on, t) : W.many ? act.wmany(0, t) : x.querySelector('[data-a="wmine"]') && !W.sug.some(w => w.exact) ? act.wmine(0, t) : 0);
 }
 document.addEventListener('keydown', e => {
   if (e.target.closest?.('.wbox') && e.target.tagName === 'INPUT' && e.target.type === 'text' && !e.isComposing) return typeWord(e);

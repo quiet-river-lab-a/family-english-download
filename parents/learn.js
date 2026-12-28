@@ -63,6 +63,29 @@
     return { add: uniq(add, wordId), miss: uniq(miss, norm) };
   }
 
+  // שורת הקלדה עם כמה מילים. last: המילה שכותבים עכשיו, ועליה ההצעות. pre: מה שלפניה. all: הכול ביחד. lost: עברית שלא נמצאה לה מילה
+  // פסיק מפריד בין מילים או ביטויים. בלי פסיק מפרידים לפי רווחים, רק כשהשורה כולה אינה מילה או ביטוי מוכר
+  const exacts = new WeakMap();
+  function wordOf(base, t) {
+    if (!exacts.has(base)) { const m = new Map(), put = (k, w) => { if (k && !m.has(k)) m.set(k, w); }, all = words(base); all.forEach(w => put(norm(w.en), w)); all.forEach(w => senses(w.he).forEach(x => put(x, w))); all.forEach(w => senses(w.he).forEach(x => x[0] === 'ל' && w.type === 'verb' && put(x.slice(1), w))); exacts.set(base, m); }
+    const m = exacts.get(base), q = isHe(t) ? bare(t) : norm(t); return m.get(q) || (isHe(t) ? undefined : m.get(q.replace(lead, '')));
+  }
+  function typed(base, text) {
+    const pre = { add: [], miss: [], lost: [] }, both = t => isHe(t) && /[A-Za-z]/.test(t), one = (t, r) => {
+      if (!t) return r; if (both(t)) { const x = parse(base, t); r.add.push(...x.add); r.miss.push(...x.miss); return r; }
+      const w = wordOf(base, t); if (w) r.add.push(w); else if (isHe(t)) r.lost.push(t); else if (/[A-Za-z]/.test(t)) r.miss.push(parse(base, t).miss[0] || t); return r;
+    }, tidy = r => ({ add: uniq(r.add, wordId), miss: uniq(r.miss, norm), lost: uniq(r.lost) }), more = l => tidy(one(l, { add: [...pre.add], miss: [...pre.miss], lost: [...pre.lost] }));
+    const parts = String(text).split(/[,;]/).map(x => x.trim()); let last = parts.pop(), sug = both(last) ? [] : suggest(base, last);
+    if (parts.length) parts.forEach(t => one(t, pre));
+    else if (!both(last) && last.includes(' ') && !(sug.length && (!sug[0].close || sug[0].en.includes(' ')))) {
+      const w = last.split(/\s+/); let k = 1; for (let n = Math.min(3, w.length - 1); n > 1; n--) { const s = suggest(base, w.slice(-n).join(' ')); if (s.length && !s[0].close) { k = n; break; } }
+      const head = w.slice(0, -k), got = { add: [], miss: [], lost: [] }; let hit = 0;
+      for (let i = 0; i < head.length;) { let n = Math.min(3, head.length - i); while (n > 1 && !wordOf(base, head.slice(i, i + n).join(' '))) n--; const t = head.slice(i, i + n).join(' '); hit += !!wordOf(base, t); one(t, got); i += n; }
+      if (hit) { Object.assign(pre, got); last = w.slice(-k).join(' '); sug = suggest(base, last); }
+    }
+    const many = parts.length || pre.add.length || pre.miss.length || pre.lost.length || both(last); return { last, sug, pre: tidy(pre), all: many ? more(last) : null, split: !parts.length && !!pre.add.length };
+  }
+
   /* ---- טקסט שההורה מדביק ---- */
   const TITLES = /(?:^|[\s(“"'‘])(?:Mr|Mrs|Ms|Dr|St|Prof|vs|etc|e\.g|i\.e|[A-Z])\.$/;
   // חיתוך לפסקאות ולמשפטים, במבנה של חבילה. שורות בעברית בלבד, כמו הוראות מהדף, לא נכנסות
@@ -494,5 +517,5 @@
       if (ids.length) out[s] = { of: ids.length, done: ids.filter(i => an.rec[s].get(i)?.done).length, seen: ids.filter(i => an.rec[s].has(i)).length };
     } return out;
   }
-  return { GAMES, SKILLS, T, wordId, words, suggest, parse, index, analyze, pick, pool, open, best, ask, pairs, cards, known, sorts, round, cross, final, talesFor, hard, packProgress, others, mix, uniq, plain, norm, focusOf, examOf, live, cut, forms, blanks, textWords, urge, status, can, near };
+  return { GAMES, SKILLS, T, wordId, words, suggest, typed, parse, index, analyze, pick, pool, open, best, ask, pairs, cards, known, sorts, round, cross, final, talesFor, hard, packProgress, others, mix, uniq, plain, norm, focusOf, examOf, live, cut, forms, blanks, textWords, urge, status, can, near };
 });
