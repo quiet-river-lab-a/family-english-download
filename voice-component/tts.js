@@ -20,9 +20,9 @@ function wav(samples, rate) {
   for (let i = 0; i < samples.length; i++) b.writeInt16LE(Math.max(-1, Math.min(1, samples[i])) * 32767 | 0, 44 + i * 2);
   return b;
 }
-function say(dir, text) {
+function say(dir, text, sid = 1) {
   const t = clean(text);
-  const a = load(dir).generate({ text: t, sid: 1, speed: .85 }), x = a.samples, edge = Math.round(a.sampleRate * .05);
+  const a = load(dir).generate({ text: t, sid, speed: .85 }), x = a.samples, edge = Math.round(a.sampleRate * .05);
   let from = 0, to = x.length; while (from < to && Math.abs(x[from]) < .003) from++; while (to > from && Math.abs(x[to - 1]) < .003) to--; // השקט הארוך שהקול מוסיף בקצוות
   if (from >= to) throw new Error('empty audio');
   from = Math.max(0, from - edge); to = Math.min(x.length, to + edge); const pad = Math.round(a.sampleRate * .08), s = new Float32Array(to - from + pad * 2); s.set(x.subarray(from, to), pad);
@@ -30,6 +30,6 @@ function say(dir, text) {
 }
 module.exports = { VOICE, clean, say, load };
 if (process.parentPort) process.parentPort.on('message', e => {
-  const { id, dir, text } = e.data;
-  try { process.parentPort.postMessage({ id, wav: say(dir, text) }); } catch (x) { process.parentPort.postMessage({ id, error: String(x && x.message || x) }); }
+  const { id, dir, text, sid } = e.data;
+  try { process.parentPort.postMessage({ id, wav: say(dir, text, sid) }); } catch (x) { process.parentPort.postMessage({ id, error: String(x && x.message || x) }); }
 });

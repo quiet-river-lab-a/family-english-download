@@ -40,10 +40,10 @@ const Voice = (() => {
     for (let i = 0; i < n; i++) { s += low[i + w] - (i ? low[i - 1] : 0); y[i] = x[i] * gain * Math.min(s / (w + 1), need[i]); }
     return y;
   }
-  function shape(x, rate) {
+  function shape(x, rate, crisp) { // crisp: הקול המהוקצע, עם עוד קצת הדגשה לעיצורים
     if (!(loudness(x, rate) > -60)) return x;
     let y = filter(x, high(rate, 110, .707));
-    y = filter(y, bell(rate, 320, .9, -2.5)); y = filter(y, bell(rate, 3000, .8, 4)); y = filter(y, shelf(rate, 5500, .707, 3));
+    y = filter(y, bell(rate, 320, .9, -2.5)); y = filter(y, bell(rate, 3000, .8, 4)); y = filter(y, shelf(rate, 5500, .707, 3)); if (crisp) y = filter(y, bell(rate, 3600, .9, 2.5));
     y = squeeze(y, rate); let gain = 10 ** ((LOUD - loudness(y, rate)) / 20), z = limit(y, rate, gain);
     for (let k = 0; k < 2; k++) { gain *= 10 ** (Math.min(3, LOUD - loudness(z, rate)) / 20); z = limit(y, rate, gain); } // השלמת מה שהבלימה הורידה
     return z;

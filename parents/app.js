@@ -14,30 +14,32 @@ let BASE, me, G, P, stale;
 
 /* ---------- קול ---------- */
 const player = new Audio();
-const urlOf = (t, aud) => aud ? mediaOf(aud) : api.voice ? api.voice(t) : 'voice?t=' + encodeURIComponent(t);
+const mine = () => Voices.of(me?.kid); // הקול והקצב של הילד שמשחק
+const urlOf = (t, aud) => aud ? mediaOf(aud) : `voice?v=${mine().v}&t=` + encodeURIComponent(t);
 const ready = new Map(); // הקול אחרי חיזוק וחידוד, מוכן להשמעה
 function loud(t, aud) {
   const u = urlOf(t, aud), old = ready.get(u); if (old) { ready.delete(u); ready.set(u, old); return old; }
-  const p = strong(u, aud ? 44100 : 24000).catch(() => u); // אם החיזוק נכשל, נשמע הקול הרגיל
+  const p = strong(u, aud ? 44100 : 24000, !aud && Voices.voice(mine().v).crisp, t, aud).catch(() => u); // אם החיזוק נכשל, נשמע הקול הרגיל
   ready.set(u, p); p.then(r => { if (r === u && ready.get(u) === p) ready.delete(u); });
   if (ready.size > 60) { const [k, v] = ready.entries().next().value; ready.delete(k); v.then(r => r !== k && r !== player.src && URL.revokeObjectURL(r)); }
   return p;
 }
-async function strong(u, rate) {
-  const r = await fetch(u); if (!r.ok) throw new Error('no voice');
+async function strong(u, rate, crisp, t, aud) { // בדפדפן ההקלטה מגיעה מ-api.voice, ובתוכנה מהכתובת. later: הקול שנבחר עוד יורד, ובינתיים זה הקול הראשון
+  const own = api.voice && t && !aud, b = own && await api.voice(t, mine().v), r = own ? b && new Response(b) : await fetch(u); if (!r?.ok) throw new Error('no voice');
+  if (r.headers.get('x-voice') === 'later') { crisp = false; ready.delete(u); }
   const a = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await r.arrayBuffer()); if (a.duration > 60) return u;
   const x = new Float32Array(a.length); for (let c = 0; c < a.numberOfChannels; c++) { const d = a.getChannelData(c); for (let i = 0; i < d.length; i++) x[i] += d[i] / a.numberOfChannels; }
-  return URL.createObjectURL(new Blob([Voice.wav(Voice.shape(x, rate), rate)], { type: 'audio/wav' }));
+  return URL.createObjectURL(new Blob([Voice.wav(Voice.shape(x, rate, crisp), rate)], { type: 'audio/wav' }));
 }
 let playing = 0;
-async function play(t, aud) { // מחזיר true כשההשמעה הסתיימה, false כשאין קול
+async function play(t, aud, rate) { // מחזיר true כשההשמעה הסתיימה, false כשאין קול
   const n = ++playing; player.pause(); api.say?.();
-  const src = await loud(t, aud); if (n !== playing) return true;
+  const src = await loud(t, aud); if (n !== playing) return true; player.defaultPlaybackRate = rate || Voices.speed(mine().s).rate; // גובה הקול נשמר גם כשהקצב משתנה
   const heard = await new Promise(yes => {
     const end = ok => { if (n === playing) { player.onended = player.onerror = null; } yes(ok); };
     player.onended = () => end(true); player.onerror = () => end(false); player.src = src; player.play().catch(e => end(e.name === 'AbortError'));
   });
-  return heard || n !== playing || !api.say ? heard : api.say(t); // בדפדפן: למה שאין לו הקלטה יש קול של הדפדפן
+  return heard || n !== playing || !api.say ? heard : api.say(t, player.defaultPlaybackRate); // בדפדפן: למה שאין לו הקלטה יש קול של הדפדפן
 }
 const hush = () => { playing++; player.pause(); api.say?.(); };
 const warm = q => { if (!me?.sound) return; const t = q.audio || q.say; if (t) loud(t, q.aud); };
@@ -83,13 +85,42 @@ async function enter(id, code) {
 function renew() { stale = 0; const m = me; call('mine').then(r => { if (me !== m || G) return stale = 1; Object.assign(me, r, { ix: Learn.index(BASE, r.packs) }); home(); }).catch(() => {}); }
 function think() { me.an = Learn.analyze(me.log, me.ix); me.cx = { ix: me.ix, an: me.an, kid: me.kid, today: today(), sound: me.sound, usedEx: me.cx?.usedEx, bins: me.cx?.bins }; }
 
+/* ---------- בחירת קול וקצב ---------- */
+const voicePick = c => `<div class="voices">${Voices.LIST.map(v => `<button data-a="vset" data-v="${v.id}" aria-pressed="${v.id === c.v}">${pic(v.fig)}<b>${v.name}</b><small>${v.about}</small></button>`).join('')}</div>
+<div class="speeds">${Voices.SPEEDS.map(s => `<button data-a="sset" data-v="${s.id}" aria-pressed="${s.id === c.s}">${pic(s.fig)}<b>${s.name}</b></button>`).join('')}</div><p class="vnote" role="status"></p>`;
+let vtick;
+function voicesBox() {
+  box(`<h2>איזה קול הכי ברור לך?</h2><p>לוחצים כדי לשמוע. אפשר להחליף בכל פעם</p>${voicePick(mine())}<div class="acts"><button class="main" data-a="vdone">זה הקול שלי</button></div>`); dlg.classList.add('wide');
+  dlg.onclose = () => { dlg.classList.remove('wide'); dlg.onclose = null; clearInterval(vtick); hush(); if (me && !G) home(); }; voiceNote();
+}
+// דוגמה מהקובץ הקטן שבא עם התוכנה, ולכן נשמעת גם לפני שהקול ירד
+async function taste(c) {
+  const n = ++playing, v = Voices.voice(c.v), u = `voices/${v.id}.ogg`; player.pause(); if (!ready.has(u)) ready.set(u, strong(u, 24000, v.crisp).catch(() => u));
+  const src = await ready.get(u); if (n !== playing) return; player.defaultPlaybackRate = Voices.speed(c.s).rate; player.onended = player.onerror = null; player.src = src; player.play().catch(() => {});
+}
+async function setVoice(p) {
+  const kid = dlg.open && me.kid, k = kid || P.D.kids.find(x => x.id === P.cur), c = Voices.of({ voice: { ...k.voice, ...p } }); k.voice = c;
+  $$('.voices button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === c.v))); $$('.speeds button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === c.s))); taste(c);
+  if (kid) { await call('myVoice', p); voiceNote(); } else await call('editKid', k.id, { voice: p });
+}
+function voiceNote() { // כמה כבר ירד מהקול שנבחר
+  clearInterval(vtick); let tried = Date.now(); const stop = () => clearInterval(vtick);
+  const look = async () => {
+    const e = $('.vnote'); if (!e || !me || !api.voices) return stop(); let again = false; if (Date.now() - tried > 15000) { tried = Date.now(); again = true; }
+    const v = Voices.voice(mine().v), s = (await call('voices', again))[v.id], part = s?.total ? `, ${Math.floor(s.done / s.total * 100)} אחוז` : '';
+    e.textContent = !s || s.ready ? '' : s.error === 'disk' ? 'אין מספיק מקום במחשב, ולכן בינתיים נשמע הקול הרגיל' : s.error ? 'הקול יירד כשתהיה רשת. בינתיים נשמע הקול הרגיל' : `הקול של ${v.name} יורד עכשיו${part}. בינתיים נשמע הקול הרגיל`;
+    if (!s || s.ready) stop();
+  };
+  vtick = setInterval(look, 1000); look();
+}
+
 /* ---------- בית הילד ---------- */
 function home() {
   flush(); hush(); clearInterval(G?.tick); G = null; if (stale) renew(); think(); if (me.trial) return trialHome(); const k = me.kid, open = Learn.open(me.cx), hero = Learn.best(me.cx, open, me.log);
   const tile = (g, big) => { const x = GAMES[g]; return `<button class="tile ${big ? 'hero' : ''} ${DARK[g] ? 'dark' : ''}" style="--c:${COLORS[g]}" data-a="game" data-v="${g}">${big ? `<div><span>בשבילך עכשיו</span><b>${x.n}</b><span>${x.d}</span><i class="go" style="font-style:normal">מתחילים</i></div>` : `<b>${x.n}</b><span>${x.d}</span>`}<span class="art" style="padding-inline:0">${sceneSvg(g)}</span></button>`; };
   const boss = [...'rlw'].filter(s => k.skills[s] && me.an.stage[s].ready && (s !== 'l' || me.sound)).map(s => `<button class="tile boss" data-a="boss" data-v="${s}">${pic('trophy')}<div><b>האתגר הגדול ב${SKILLS[s]}</b><span>${me.ix.stages[me.an.stage[s].n - 1].exam[s] ? 'טקסט חדש ועשר שאלות' : 'עשר שאלות'}, ומי שמצליח עובר לשלב הבא</span></div></button>`).join('');
   const ws = Learn.uniq([...'rlw'].flatMap(s => [...me.an.rec[s].values()]).filter(x => x.ok && x.id[0] === 'w' && me.ix.items.has(x.id)).sort((a, b) => b.at - a.at), x => x.id);
-  scrollTo(0, 0); app.innerHTML = `<main class="scene kid">${land}<div class="wrap"><div class="top"><span class="av">${faceOf(k)}</span><h1>שלום, ${esc(k.name)}</h1>${api.web ? '<button class="pill" id="saved" data-a="websync" role="status"></button>' : ''}<button class="pill ${me.sound ? '' : 'off'}" data-a="sound" aria-pressed="${me.sound}">${me.sound ? 'הקול פועל' : 'משחקים בשקט'}</button><button class="pill" data-a="out">החלפת משתמש</button></div>
+  scrollTo(0, 0); app.innerHTML = `<main class="scene kid">${land}<div class="wrap"><div class="top"><span class="av">${faceOf(k)}</span><h1>שלום, ${esc(k.name)}</h1>${api.web ? '<button class="pill" id="saved" data-a="websync" role="status"></button>' : ''}<button class="pill ${me.sound ? '' : 'off'}" data-a="sound" aria-pressed="${me.sound}">${me.sound ? 'הקול פועל' : 'משחקים בשקט'}</button>${me.sound && api.myVoice ? `<button class="pill mine" data-a="voices">${pic(Voices.voice(mine().v).fig)}הקול שלי</button>` : ''}<button class="pill" data-a="out">החלפת משתמש</button></div>
 ${open.length < 9 ? `<div class="tiles n${Math.min(open.length - 1, 4)}">${boss}${hero ? tile(hero, 1) : ''}${open.filter(g => g !== hero).map(g => tile(g)).join('')}</div>`
     : `<div class="tiles n1">${boss}${tile(hero, 1)}</div>${Object.entries({ r: 'קוראים', l: 'מקשיבים', w: 'כותבים' }).map(([s, n]) => [n, open.filter(g => g !== hero && GAMES[g].s === s)]).filter(x => x[1].length).map(([n, l]) => `<h2 class="kind">${n}</h2><div class="tiles small">${l.map(g => tile(g)).join('')}</div>`).join('')}`}${typeof CityGame !== 'undefined' && k.skills.r ? CityGame.tile() : ''}
 <section class="shelf"><h2>האוסף שלי${ws.length ? `, ${ws.length} עד עכשיו` : ''}</h2>${ws.length ? `<ul>${ws.slice(0, 24).map(x => { const i = me.ix.items.get(x.id); return `<li><button data-a="word" data-v="${esc(i.id)}">${itemPic(i) || `<span class="txtw">${esc(i.he)}</span>`}<b class="en">${esc(i.en)}</b></button></li>`; }).join('')}</ul>` : '<p>כל מילה שתופסים במשחק נכנסת לכאן</p>'}</section></div></main>`; if (api.web) webState();
@@ -146,7 +177,7 @@ const gapFill = (t, on) => { const m = /^([^\[]*)\[([^\]]+)\](.*)$/s.exec(t); re
 function show(q) {
   Object.assign(G, { q, x: [], done: 0, help: 0, pos: 0, found: 0, miss: 0, wait: 0, t0: Date.now() }); let h = q.title ? `<h2>${esc(q.title)}</h2>` : '';
   const cap = q.he2 && !(q.type === 'choice' && q.opts[0].he) ? `<p class="cap">${esc(q.he2)}</p>` : '', P1 = itemPic(q); if (P1) h += `<div class="pic">${P1}</div>`;
-  if (q.audio) h += `<button class="ear" data-a="ear" aria-label="להשמיע שוב">${spk}</button><p id="txt"></p>`;
+  if (q.audio) h += `<button class="ear" data-a="ear" aria-label="להשמיע שוב">${spk}</button><button class="sub again" data-a="slowly">שוב, לאט</button><p id="txt"></p>`;
   if (q.big) h += `<div class="bigen">${esc(q.big)}</div>`; if (q.bigHe) h += `<div class="bigen" style="direction:rtl;font-size:52px">${esc(q.bigHe)}</div>`;
   if (q.line) h += `<p class="gapline">${esc(q.line)}</p>`;
   if (q.type === 'spot') h += `<div class="spot">${q.toks.map((k, i) => `<button data-a="spot" data-v="${i}">${esc(k.v)}</button>`).join('')}</div>${cap}<div id="fixes"></div>`;
@@ -161,13 +192,13 @@ function show(q) {
   if (!q.audio && q.audioHint && me.sound && me.kid.skills.l) h += '<button class="sub" data-a="hint">לשמוע את המילה</button>';
   shell(h, G.bar?.()); if (q.audio) ear();
 }
-async function ear() { const q = G.q; if (!q?.audio) return; if (!await play(q.audio, q.aud) && G?.q === q && !G.done) { G.mute = 1; const e = $('#txt'); if (e) e.innerHTML = `הקול לא זמין כרגע, אז הנה המילה כתובה: ${en(q.audio)}`; } }
+async function ear(rate) { const q = G.q; if (!q?.audio) return; if (!await play(q.audio, q.aud, rate) && G?.q === q && !G.done) { G.mute = 1; const e = $('#txt'); if (e) e.innerHTML = `הקול לא זמין כרגע, אז הנה המילה כתובה: ${en(q.audio)}`; } }
 const good = ['נכון מאוד', 'יפה, הצלחת', 'בדיוק ככה', 'מצוין'];
 async function won() {
   const g = G, q = G.q; G.done = 1; if (!G.mute) write(q, !G.x.length, G.x, G.help); G.mute = 0;
   if (q.bins) G.bins[q.ans].push(q.en); $('.say').textContent = G.x.length && q.why ? q.why : good[Math.random() * 4 | 0] + (q.after ? '. ' + q.after : ''); const h = $('#hole'); if (h) h.textContent = q.ans;
   const wait = new Promise(y => setTimeout(y, G.g === 'race' ? 400 : G.x.length && q.why ? 2600 : q.after && q.type === 'build' ? 2000 : q.type === 'spot' ? 1700 : 950));
-  if (me.sound && q.say) await Promise.race([play(q.say, q.aud), new Promise(y => setTimeout(y, 5000))]); await wait;
+  if (me.sound && q.say) await Promise.race([play(q.say, q.aud), new Promise(y => setTimeout(y, 5000 / Voices.speed(mine().s).rate))]); await wait;
   if (G === g && G.q === q) { G.i++; next(); }
 }
 function pick(i, b) {
@@ -334,6 +365,7 @@ ${have.map(p => kidItem(k, p)).join('') || '<p class="none2">עוד לא שוי�
 <section class="card"><h2>ההתקדמות של ${esc(k.name)}</h2><div class="stat"><div><b>${real.length}</b>תשובות</div><div><b>${days}</b>ימי למידה</div><div><b>${mastered}</b>פריטים שנרכשו</div></div>${prog}<h3 style="margin-top:18px">כדאי לחזור על</h3><div class="words">${hard.length ? hard.map(x => `<span title="${esc(x.it.he)}">${esc(x.it.en)}</span>`).join('') : 'אין כרגע פריטים שחוזרות בהם טעויות'}</div>
 <div class="acts" style="margin:18px 0 0"><button class="main" data-a="rep">דוח על ${esc(k.name)}</button></div></section>
 <section class="card"><h2>במה מתרגלים</h2><p>משחקים של מיומנות כבויה לא מופיעים אצל הילד</p>${[...'rwl'].map(s => `<div class="row"><span>${SKILLS[s]}<small>${Object.values(GAMES).filter(g => g.s === s).map(g => g.n.replace('?', '')).join(', ')}</small></span><input type="checkbox" class="sw" role="switch" aria-label="${SKILLS[s]}" id="sk-${s}" data-c="skill" data-v="${s}" ${k.skills[s] ? 'checked' : ''}></div>`).join('')}</section>
+<section class="card"><h2>הקול של ${esc(k.name)}</h2><p>אפשר לבחור גם במסך המשחקים של הילד</p>${voicePick(k.voice)}</section>
 <section class="card"><h2>הכניסה של ${esc(k.name)}</h2><div class="row"><span>שם</span><input class="txt" style="width:190px" id="kname" maxlength="20" autocomplete="off" aria-label="שם" value="${esc(k.name)}"></div>
 <div class="row"><span>כניסה עם סיסמה<small>${k.locked ? 'פועלת. אפשר לקבוע חדשה בכל רגע' : 'נכנסים בלחיצה על השם'}</small></span>${k.locked ? '<button class="sub" data-a="kcode">שינוי</button>' : ''}<input type="checkbox" class="sw" role="switch" aria-label="כניסה עם סיסמה" id="haspw" data-c="haspw" ${k.locked ? 'checked' : ''}></div>
 <div class="row"><span>תמונה<small>${k.photo ? 'התמונה מוצגת במקום הדמות' : 'לא חובה, ובלעדיה מוצגת דמות'}</small></span>${k.photo ? '<button class="sub" data-a="nophoto">הסרה</button>' : '<label class="sub">הוספה<input type="file" id="photo" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px"></label>'}</div>
@@ -535,7 +567,8 @@ const act = {
   async backnow() { const b = $('[data-a="backnow"]'); b.disabled = true; b.textContent = 'מגבה'; const r = await call('backupNow'); await parent(1); toast(r.error || 'הגיבוי הושלם'); },
   unlink: () => sure('לנתק את הגיבוי?', 'שום דבר לא נמחק, לא במחשב ולא בגוגל. דברים חדשים לא יגובו עד שתתחברו שוב.', 'ניתוק', async () => { await call('backupOff'); await parent(1); }),
   sound() { me.sound = !me.sound; try { localStorage['sound-' + me.kid.id] = me.sound ? '1' : '0'; } catch { /* נשמר רק עד היציאה */ } hush(); home(); },
-  game: start, boss, pick: (v, b) => pick(+v, b), tok: (v, b) => tok(b), ord: (v, b) => ord(b), pair, ear, go: () => { hush(); next(); }, hearit: () => G.hear(), tell,
+  voices: voicesBox, vdone: () => dlg.close(), vset: v => setVoice({ v }), sset: s => setVoice({ s }),
+  game: start, boss, pick: (v, b) => pick(+v, b), tok: (v, b) => tok(b), ord: (v, b) => ord(b), pair, ear: () => ear(), slowly: () => ear(Voices.AGAIN), go: () => { hush(); next(); }, hearit: () => G.hear(), tell,
   spot: (v, b) => spot(+v, b), mend: (v, b) => mend(+v, b), abc, clue: v => clue(+v), cell, flip: (v, b) => flip(+v, b),
   next: () => { hush(); G.i = 0; next(); }, line: v => line(+v), hint: () => { G.help = 1; play(G.q.audioHint, G.q.it?.kind === 'word' ? G.q.aud : null); },
   help() { G.help = 1; $('#help').textContent = G.q.askHe; $$('.opt').forEach((b, i) => { const t = G.q.opts?.[i]?.tip || (G.q.hes && G.q.hes[+b.dataset.v]); if (t && !b.querySelector('small')) b.insertAdjacentHTML('beforeend', `<small>${esc(t)}</small>`); }); },
