@@ -1,1 +1,18 @@
-{"do":"delete","tag":"trial-1"}
+{
+  "do": "save",
+  "tag": "v1.12.0",
+  "files": [
+    {
+      "name": "FamilyEnglish-Setup-1.12.0.exe",
+      "size": 272436758,
+      "sha256": "8e1ebabb37ec82cdeacd52eff2a4dd8c49cedabf556ddaaf702ac4b9b8e9d6e1",
+      "url": "https://github.com/quiet-river-lab-a/family-english-download/raw/main/FamilyEnglish-Setup-1.12.0.exe"
+    },
+    {
+      "name": "FamilyEnglish-Small-1.12.0.exe",
+      "size": 20532691,
+      "sha256": "c8d7753a28453d4b85a5b81a9b78ba23c7f1d5e7c25941be84da02e1d11701ff",
+      "url": "https://github.com/quiet-river-lab-a/family-english-download/raw/main/FamilyEnglish-Small-1.12.0.exe"
+    }
+  ]
+}
