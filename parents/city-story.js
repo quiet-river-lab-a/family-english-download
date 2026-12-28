@@ -10,7 +10,7 @@
   const DAYS = {
     1: {
       open: [
-        { he: 'סבא השאיר לך מפתח ישן ופתק: "הרחוב הראשון ליד הנמל. עכשיו הוא שלך". כבר עשרים שנה איש לא קונה שם ולא מוכר. המגדלור כבוי.' },
+        { at: 'houses', he: 'סבא השאיר לך מפתח ישן ופתק: "הרחוב הראשון ליד הנמל. עכשיו הוא שלך". כבר עשרים שנה איש לא קונה שם ולא מוכר. המגדלור כבוי.' },
         { who: 'ben', en: ['Hello! I am Ben. This is my shop. It is very old.', 'Hello! My name is Ben, and I am a baker. This was my shop. Now the roof is broken and the oven is cold.', 'Welcome! My name is Ben. I baked bread in this shop until the day everybody left. The roof is broken and the oven has been cold for twenty years, but I never gave away the key.'] },
         { who: 'ben', en: ['Help me, please. Ten coins. We fix the shop.', 'Can you help me? It costs ten coins to fix the shop. Then we can bake bread together.', 'If you pay ten coins for a new roof, I will do the rest of the work myself. We can share the money we make.'], pick: [
           { en: ['Yes! Here are ten coins.', 'Yes, I will help you. Here are ten coins.', 'It is a deal. Take the ten coins and start with the roof.'], fx: 'bakery' },
@@ -42,28 +42,28 @@
         { who: 'sam', en: ['Thirty coins. I open the shop. You sell chairs.', 'Give me thirty coins and I will open my shop. You bring wood, and I make chairs and boxes.', 'Thirty coins will open my workshop. You bring me the wood, we build chairs and boxes, and we share the money.'], build: 'carpentry' }
       ],
       close: [
-        { he: 'סם מוצא בפינת הנגרייה שנים עשר כיסאות יפים, מכוסים באבק. על אחד מהם תלויה תווית.' },
+        { at: 'carpentry', he: 'סם מוצא בפינת הנגרייה שנים עשר כיסאות יפים, מכוסים באבק. על אחד מהם תלויה תווית.' },
         { who: 'sam', paper: 1, en: ['Twelve chairs. For the big day. Monday.', 'Twelve chairs for the big meeting on Monday. Please hurry.', 'Twelve chairs for the meeting on Monday evening. The guest from across the sea will bring the contract, and everyone must sign it.'] },
         { who: 'sam', en: ['No one came to take the chairs.', 'My father made these chairs, but nobody came to take them.', 'My father finished them on time, but nobody ever came to take them. After that Monday, people only wanted boxes for moving.'] }
       ]
     },
     4: {
       open: [
-        { he: 'גשם כבד. מתוך הערפל נכנסת לנמל סירה קטנה עם מפרש ירוק.' },
+        { at: 'market', he: 'גשם כבד. מתוך הערפל נכנסת לנמל סירה קטנה עם מפרש ירוק.' },
         { who: 'finn', en: ['Hello, my friend! I am Finn. I sell. It is very cheap!', 'Hello, my friend! I am Mr. Finn. I sell many things, and everything is cheap. You do not need to read, just pay!', 'My dear friend! Finn is the name. My prices are the lowest you will ever see. Do not worry about the last line, nobody reads it!'] },
         { who: 'gold', he: 'גברת גולד לוחשת לך.', en: ['Read it all. To the end!', 'Be careful with him. Always read to the end before you pay.', 'He is not a thief, but he hides things in the last line. Read everything to the end before you pay him.'], pick: [
           { en: ['Thank you. I will read it all.', 'Thank you. I will read everything first.', 'Thank you for telling me. I will not pay before I read the last line.'], fx: 'wise' },
           { en: ['Good. I will pay now.', 'Good. Then I do not need to read.', 'Wonderful, so I can pay him right now without checking.'], no: 'גברת גולד מנענעת בראש. היא ביקשה דווקא לקרוא הכול, עד הסוף.' }] }
       ],
       close: [
-        { he: 'בלילה הגשם נחלש. פתאום, לרגע אחד, נדלק אור קטן במגדלור.' },
+        { at: 'light', he: 'בלילה הגשם נחלש. פתאום, לרגע אחד, נדלק אור קטן במגדלור.' },
         { who: 'ben', en: ['Look! A light! Who is there?', 'Look at the lighthouse! There is a light in the window. Dan is awake.', 'Did you see that? Somebody lit a lamp in the lighthouse. Dan has not done that since the day the street closed.'] },
         { who: 'dan', he: 'דן עומד בדלת, רטוב מהגשם. הוא מחזיק ספר ישן קרוב לחזה.', en: ['Your bread is good. Come again.', 'Someone left bread at my door. It was good bread. You can come again.', 'Somebody has been leaving bread at my door every evening. I did not say thank you. Perhaps you may come again, when the rain stops.'] }
       ]
     },
     5: {
       open: [
-        { he: 'צפירה ארוכה מהים. אונייה גדולה, הראשונה מזה עשרים שנה, עוגנת מול הרחוב.' },
+        { at: 'market', he: 'צפירה ארוכה מהים. אונייה גדולה, הראשונה מזה עשרים שנה, עוגנת מול הרחוב.' },
         { who: 'captain', en: ['I am the captain. We are hungry! Can you help?', 'I am the captain of this ship. My men are hungry and we leave this evening. Can you help us?', 'I am the captain of the ship behind me. We lost our food in the storm, and we must leave this evening. They told me this street was empty. Can you help us?'], pick: [
           { en: ['Yes! We have good bread.', 'Yes, of course. We can bake bread for your men.', 'Of course we can. Tell us what you need, and it will be ready before you leave.'], fx: 'ship' },
           { en: ['No. We have no ship.', 'No, thank you. We do not need a ship.', 'I am afraid we do not want to buy any food today.'], no: 'הקברניט מבולבל. הוא לא מוכר כלום. הצוות שלו רעב, והוא מבקש עזרה.' }] }
@@ -76,7 +76,7 @@
     },
     6: {
       open: [
-        { he: 'היום פותחים את הרחוב מחדש. דגלים, אורחים, וכולם עסוקים. ודווקא עכשיו מגיע מר פין, עם נייר ביד.' },
+        { at: 'houses', he: 'היום פותחים את הרחוב מחדש. דגלים, אורחים, וכולם עסוקים. ודווקא עכשיו מגיע מר פין, עם נייר ביד.' },
         { who: 'finn', paper: 1, en: ['I give you: forty coins. You give me: the shops. All of them!', 'I will give you forty coins today. We will be good friends. And from tomorrow all the shops are mine.', 'Mr. Finn will pay forty coins today and will help the street with great joy. In return, from tomorrow morning, all the shops on the street will belong to Mr. Finn.'] },
         { who: 'finn', en: ['Good, yes? Write your name here!', 'It is a very good deal! Just write your name here.', 'A wonderful deal, is it not? Just sign here, at the bottom, and take the money.'], pick: [
           { en: ['No. The shops are not for you.', 'No, thank you. The shops are ours, not yours.', 'No, thank you. I read the last line, and we are not giving our shops to anyone.'], fx: 'nosign' },
@@ -84,11 +84,11 @@
           { en: ['Yes, we want your shop.', 'Yes, I am happy that you give us your shops.', 'Thank you for giving us all your shops for only forty coins.'], no: 'מר פין צוחק. הוא לא נותן חנויות. לפי הנייר, הוא מקבל את שלך.' }] }
       ],
       close: [
-        { he: 'המוזיקה נגמרה, והאורחים הולכים. דן הזקן עומד בקצה הרחוב, ובידו הספר הישן.' },
+        { at: 'light', he: 'המוזיקה נגמרה, והאורחים הולכים. דן הזקן עומד בקצה הרחוב, ובידו הספר הישן.' },
         { who: 'dan', en: ['You read it. All of it. Good.', 'I saw you with Mr. Finn. You read everything to the end. We did not do that.', 'I watched you today. You read the paper to its very last line before you answered. Twenty years ago, none of us did that.'] },
         { who: 'dan', paper: 1, he: 'הוא נותן לך את הדף הראשון של יומן המגדלור.', en: ['Monday. The man came. They wrote their names. No one read it!', 'Monday. The man from across the sea came with a paper in English. Everyone signed it. Nobody could read it.', 'Monday evening. The guest from across the sea put the contract on the table. It was in English. Everyone signed, everyone smiled, and nobody said that they could not read one line of it.'] },
         { who: 'dan', en: ['The paper is in the market.', 'I think the paper is still here, in the old market. Open the market, and we will find it.', 'I believe the contract is still in the city, somewhere behind the closed gates of the old market. Open those gates, and I will tell you the rest.'] },
-        { he: 'הרחוב הראשון חי שוב. השכונה הבאה, השוק, תיפתח בהמשך הבנייה של המשחק. בינתיים הרחוב ממשיך: כל בוקר מביא הזמנות, מחירים ולקוחות חדשים.' }
+        { at: 'houses', he: 'הרחוב הראשון חי שוב. השכונה הבאה, השוק, תיפתח בהמשך הבנייה של המשחק. בינתיים הרחוב ממשיך: כל בוקר מביא הזמנות, מחירים ולקוחות חדשים.' }
       ]
     }
   };
