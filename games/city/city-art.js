@@ -17,9 +17,9 @@ const CityArt = (() => {
   // מניח ציור כך שהנקודה ax, ay שבו (בין אפס לאחת) יושבת ב-x, y
   const put = (c, n, x, y, w, ax = .5, ay = 1) => { const P = has(n); if (P) c.drawImage(art[n].i, x - w * ax, y - w * P[1] / P[0] * ay, w, w * P[1] / P[0]); return P; };
   // מקומות במידות של ציור המבנה, ביחס לפינה הקרובה שלו: כמה מוקטן מבנה, מרכז השלט, אור בחלונות וראש הארובה
-  const SIZE = .311, SIGN = { bakery: [-8, -299, 132], grocery: [-10, -304, 132], carpentry: [-3, -322, 164] }, GLOW = [[-225, -215, 130], [-265, -530, 80], [-75, -490, 80], [238, -530, 80], [238, -300, 80]], POT = { bakery: [-185, -985], carpentry: [-150, -978] };
+  const SIZE = .311, SIGN = { bakery: [-8, -299, 132], grocery: [-10, -304, 132], carpentry: [-3, -322, 164], press: [1, -311, 140] }, GLOW = [[-225, -215, 130], [-265, -530, 80], [-75, -490, 80], [238, -530, 80], [238, -300, 80]], POT = { bakery: [-185, -985], carpentry: [-150, -978] };
   function house(c, [x, y], b, ruin) {
-    const n = (b === 'houses' ? 'house' : b) + (ruin ? '-ruin' : '-new'), P = has(n); if (!P) return; const [w, h, cx, cy] = P, s = SIGN[b];
+    const n = (b === 'houses' || !CITY_PICS[b + '-new'] ? 'house' : b) + (ruin ? '-ruin' : '-new'), P = has(n); if (!P) return; const [w, h, cx, cy] = P, s = SIGN[b];
     c.save(); c.translate(x, y); c.scale(SIZE, SIZE); poly(c, [[0, 0], [363, -182], [657, -94], [391, 63]], 'rgba(30,40,20,.2)'); poly(c, [[-357, -169], [0, 9], [363, -175], [363, -153], [0, 31], [-357, -147]], 'rgba(30,40,20,.35)'); c.drawImage(art[n].i, -cx, -cy, w, h);
     if (s && !ruin) { c.fillStyle = '#ffedc2'; c.font = '700 32px Fredoka, Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'ltr'; c.shadowColor = '#3a1c0a'; c.shadowBlur = 4; c.fillText(SIGNS[b], ...s); } c.restore();
   }
@@ -32,13 +32,13 @@ const CityArt = (() => {
   // המגדלור: lit אחד הוא אור בחלונות, ושניים הוא הפנס הגדול
   const TOWER = 214, LAMP = [LIGHT[0], LIGHT[1] - 187];
   function glow(c, x, y, q, a) { c.save(); c.globalCompositeOperation = 'lighter'; const z = c.createRadialGradient(x, y, 1, x, y, q); z.addColorStop(0, `rgba(255,190,90,${a})`); z.addColorStop(1, 'rgba(255,170,60,0)'); c.fillStyle = z; c.fillRect(x - q, y - q, q * 2, q * 2); c.restore(); }
-  function lighthouse(c, lit) { const [x, y] = LIGHT; c.save(); c.translate(x, y + 30); c.scale(1, .42); const g = c.createRadialGradient(0, 0, 80, 0, 0, 132); g.addColorStop(0, 'rgba(225,245,248,.55)'); g.addColorStop(1, 'rgba(225,245,248,0)'); oval(c, 0, 0, 132, 132, g); c.restore(); put(c, 'lighthouse', x, y, TOWER, .4994, .7994); if (lit) for (const z of [57, 94, 129]) glow(c, x - 12, y - z, 13, .75); if (lit > 1) glow(c, ...LAMP, 30, .95); }
+  function lighthouse(c, lit) { const [x, y] = LIGHT; c.save(); c.translate(x, y + 30); c.scale(1, .42); const g = c.createRadialGradient(0, 0, 80, 0, 0, 132); g.addColorStop(0, 'rgba(225,245,248,.55)'); g.addColorStop(1, 'rgba(225,245,248,0)'); oval(c, 0, 0, 132, 132, g); c.restore(); put(c, lit > 1 && has('lighthouse-lit') ? 'lighthouse-lit' : 'lighthouse', x, y, TOWER, .4994, .7994); if (lit) for (const z of [57, 94, 129]) glow(c, x - 12, y - z, 13, .75); if (lit > 1) glow(c, ...LAMP, 30, .95); }
   
 
-  const SIGNS = { bakery: 'BAKERY', grocery: 'GROCERY', carpentry: 'CARPENTER' }, PLOT = { bakery: 0, grocery: 1, carpentry: 2, houses: 3 }, at = b => iso(5.05 + PLOT[b] * 6, 4.65); // הפינה הקרובה של כל מבנה
+  const SIGNS = { bakery: 'BAKERY', grocery: 'GROCERY', carpentry: 'CARPENTER', press: 'PRINTER' }, PLOT = { bakery: 0, grocery: 1, carpentry: 2, houses: 3, press: 4 }, at = b => iso(5.05 + PLOT[b] * 6, 4.65); // הפינה הקרובה של כל מבנה
   const up = (p, z) => [p[0], p[1] - z];
   // הנקודות שאפשר ללחוץ עליהן, במידות הציור
-  const SPOTS = { bakery: up(at('bakery'), 170), grocery: up(at('grocery'), 170), carpentry: up(at('carpentry'), 170), houses: up(at('houses'), 170), stall: up(STALL, 192), market: iso(16.7, 10.4, 60), light: up(LIGHT, 200), orders: iso(3, 6.5, 84) };
+  const SPOTS = { bakery: up(at('bakery'), 170), grocery: up(at('grocery'), 170), carpentry: up(at('carpentry'), 170), houses: up(at('houses'), 170), press: up(at('press'), 170), meeting: up(at('press'), 170), stall: up(STALL, 192), market: iso(16.7, 10.4, 60), light: up(LIGHT, 200), orders: iso(3, 6.5, 84) };
 
   function base(st, night, sky, k) { // כל מה שלא זז, k פיקסלים לכל יחידת ציור
     const cv = Object.assign(document.createElement('canvas'), { width: Math.round(W * k), height: Math.round(H * k) }), c = cv.getContext('2d', { alpha: false }); c.scale(k, k); c.imageSmoothingQuality = 'high';
@@ -53,7 +53,7 @@ const CityArt = (() => {
 
   /* ---- אנשים ---- */
   // אנשי הרחוב עומדים ליד המקום שלהם מרגע שהוא נפתח. crowd-1 עד crowd-6 הם הלקוחות בדוכן, ו-walk-1 עד walk-6 הם אותם אנשים הולכים ברחוב
-  const FOLK = [['ben', 4.6, 5.9, 'bakery'], ['gold', 10.9, 6.1, 'grocery'], ['sam', 16.6, 6.1, 'carpentry'], ['farmer', 15.2, 10.6, 'bakery'], ['miller', 18.6, 10.9, 'bakery']], whoIs = who => typeof who === 'number' ? 'crowd-' + (who % 6 + 1) : who;
+  const FOLK = [['ben', 4.6, 5.9, 'bakery'], ['gold', 10.9, 6.1, 'grocery'], ['sam', 16.6, 6.1, 'carpentry'], ['jacob', 28, 6.1, 'press'], ['farmer', 15.2, 10.6, 'bakery'], ['miller', 18.6, 10.9, 'bakery']], whoIs = who => typeof who === 'number' ? 'crowd-' + (who % 6 + 1) : who;
   // העוברים והשבים. בגיליון walk שמונה שלבים של שני צעדים, וב-pics.js כתוב כמה הגוף התקדם בכל שלב, ביחס לגובה הדמות.
   // השלב נקבע רק לפי המרחק שהדמות עברה, ולכן הנעל נשארת על האבן, ומי שלא מתקדם לא מזיז רגליים. pace: יחידות ציור בשנייה
   const TALLW = 88, PACE = [62, 56, 58, 48, 44, 38], FROM = -14.5, TILL = 35, ease = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, bump = (u, a, b) => ease(a - 1.8, a, u) * (1 - ease(b, b + 1.8, u));
@@ -137,5 +137,5 @@ const CityArt = (() => {
     const ro = new ResizeObserver(() => { fit(); draw(last / 1000 || 0, 0); }), stop = () => { dead = true; cancelAnimationFrame(raf); ro.disconnect(); waits.delete(fresh); }, fresh = () => { for (const n in cups) delete cups[n]; draw(last / 1000 || 0, 0); }; waits.add(fresh); ro.observe(el); fit(); draw(0, 0); raf = requestAnimationFrame(frame);
     return { stop, fit, zoom, redraw() { key = ''; draw(last / 1000 || 0, 0); }, get eco() { return eco; } };
   }
-  return { stage, portrait, pose, lane, stroll, walkers, iso, icon, scene: n => CITY_PICS['scene-' + n] ? `art/scene-${n}.webp` : '', SPOTS };
+  return { stage, can: who => !!CITY_PICS[whoIs(who)], portrait, pose, lane, stroll, walkers, iso, icon, scene: n => CITY_PICS['scene-' + n] ? `art/scene-${n}.webp` : '', SPOTS };
 })();

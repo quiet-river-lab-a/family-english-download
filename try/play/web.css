@@ -1,0 +1,16 @@
+/* תוספות לדף ההורים, בעיקר למסך של טלפון */
+.board.web{margin:26px auto 40px;max-width:520px}.board.web>*+*{margin-top:14px}.board.web .chk{justify-content:center}.board.web .err{min-height:26px}
+.webpic img{width:84px}
+#saved{font-size:15px;padding:6px 14px}#saved.warn{background:var(--sun);color:#10363f}
+@media(max-width:560px){
+  .bar .top{gap:8px;flex-wrap:wrap}.bar h1{font-size:26px}.bar .pill{padding:6px 12px;font-size:15px}
+  .tabs button{padding:9px 14px;flex:1}.body{padding-inline:12px}.card{padding:16px 14px}
+  .row{flex-wrap:wrap}.row>span:first-child{flex:1 1 150px}.txt{font-size:16px}
+  dialog{width:96vw;max-width:96vw;padding:18px}
+}
+/* המערכת המלאה, במסך של מחשב */
+.webbar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;padding:12px 0 20px}.webbar .en{background:#fffd;border-radius:99px;padding:6px 14px;font-size:15px}
+.board.web a.sub{display:inline-flex;align-items:center;text-decoration:none}@media (max-width:999px){.board.web+.board.web{margin-top:0}}
+.try .shelf{margin-block:0 18px}.try .shelf button{width:auto}.try .shelf p{margin-top:10px}.try .tile:disabled{opacity:.5;cursor:default;transform:none}.try .bossrow{margin-top:14px}
+@media (min-width:1000px){.boards{display:flex;gap:28px;align-items:flex-start;justify-content:center;width:100%}.boards .board.web{margin:26px 0 0;flex:0 1 480px}}
+.try .bigtile{margin-bottom:16px}

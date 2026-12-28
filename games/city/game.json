@@ -1,7 +1,7 @@
 {
   "format": 1,
   "id": "city",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "api": 1,
   "save": 1,
   "name": "הרחוב הראשון",
@@ -13,6 +13,7 @@
   "minStage": 1,
   "trial": [
     { "id": "day1", "name": "יום 1" }, { "id": "day2", "name": "יום 2" }, { "id": "day3", "name": "יום 3" }, { "id": "day4", "name": "יום 4" },
-    { "id": "day5", "name": "יום 5" }, { "id": "day6", "name": "יום 6" }, { "id": "day7", "name": "יום 7" }
+    { "id": "day5", "name": "יום 5" }, { "id": "day6", "name": "יום 6" }, { "id": "day7", "name": "יום 7" }, { "id": "day8", "name": "יום 8" }, { "id": "day9", "name": "יום 9" },
+    { "id": "day10", "name": "יום 10" }, { "id": "day11", "name": "יום 11" }, { "id": "day12", "name": "יום 12" }, { "id": "day13", "name": "יום 13" }
   ]
 }

@@ -1,4 +1,4 @@
-// משחק העיר: העלילה והטקסטים הכתובים של ששת הימים הראשונים.
+// משחק העיר: העלילה והטקסטים הכתובים: ששת הימים הראשונים, ושישה פרקים שבאים אחריהם.
 // כל משפט באנגלית כתוב בשלושה גבהים: מילים קצרות, משפט פשוט ופסקה קצרה. מה שהשחקן צריך לדעת בכל גובה כתוב גם בעברית, בשדה he
 (function (root, make) { if (typeof module !== 'undefined') module.exports = make(); else root.CityStory = make(); })(this, function () {
   const PEOPLE = {
@@ -92,6 +92,108 @@
       ]
     }
   };
+  // ההמשך: שישה פרקים שמתחילים אחרי היום השישי, בקצב של השחקן. lock: מגירה שננעלה במילה, והמילה נבחרת מהמילים של הילד עצמו (Press.lock)
+  // המגדלור דולק מהערב של היום השישי, ולכן בערב של הפרק האחרון עברו לפחות שבעה לילות
+  const CHAPTER = [
+    {
+      open: [
+        { at: 'market', who: 'dan', he: 'דן הזקן מחכה לך ליד שער השוק הישן, ובידו מפתח כבד.', en: ['This is the key. I had it for twenty years.', 'Here is the key to the old market. I kept it for twenty years.', 'This is the key to the old market. I have kept it in my coat for twenty years, and I was afraid to use it.'] },
+        { at: 'press', he: 'השער נפתח בחריקה. מאחוריו, בין ארגזים ואבק, עומד בית דפוס ישן. בפתח שלו מופיע איש זקן, והידיים שלו כחולות מדיו.' },
+        { who: 'jacob', en: ['I am Jacob. I print books and signs.', 'I am Jacob. My father was the printer of this street. He printed books, signs and stories.', 'Jacob is my name. My father printed everything on this street: books, signs, even school exams. When the street closed, our machine stopped too.'] },
+        { who: 'jacob', he: 'יעקב מחפש מישהו שיודע לקרוא היטב. העיניים שלו כבר עייפות.', en: ['The machine is broken. Forty coins, please. Then we can print.', 'The old machine is broken. With forty coins we can fix it and print again.', 'The machine needs new parts, and they cost forty coins. After that, every word in this city can go through our hands.'], build: 'press' }
+      ],
+      close: [
+        { at: 'press', he: 'המכונה הישנה שוב עובדת. כשיעקב מזיז אותה מהקיר, מתגלה מאחוריה ארון עם מגירות נעולות.' },
+        { who: 'jacob', en: ['My father locked it with a word. Not with a key!', 'My father locked every drawer with a word, not with a key. Only people who can read can open them.', 'My father did not trust keys, because anyone can steal a key. He locked every drawer with a word, so that only people who can read would open it.'] },
+        { lock: 1, at: 'press', who: 'jacob', he: 'על המגירה הראשונה יש רמז בעברית. המילה באנגלית פותחת אותה.' },
+        { who: 'jacob', he: 'המגירה נפתחת. בתוכה מונח לוח מתכת כבד, מלא באותיות הפוכות.', en: ['Look! My father printed the contract. Here!', 'Look at this! My father printed the contract here, in this room.', 'I cannot believe it. The contract was printed in this very room, by my own father. But this is only the first page, and there must be more.'] },
+        { who: 'dan', en: ['My light is on again. I write it in my book.', 'My light is on every night now. I write it in my book, every night.', 'My light is on again, and every night I write one line about it in my book. My father told me never to stop, but he did not say why.'] }
+      ]
+    },
+    {
+      open: [
+        { at: 'market', who: 'travellers', he: 'סירה עמוסה הגיעה עם הזריחה. יורדת ממנה משפחה שלמה עם מזוודות, וכולם מדברים רק עברית.' },
+        { who: 'gold', en: ['They are new here. They cannot read our signs.', 'This family is new here. They cannot read the signs on our street.', 'This family arrived this morning, and they cannot read one sign on our street. We all remember what happens to people who sign what they cannot read.'] },
+        { at: 'press', who: 'jacob', en: ['We can help. We can print words for them!', 'We can help them. We will print cards with the word in English and in Hebrew.', 'Then let us help them. We will print cards with the English word on one side and the Hebrew word on the other.'], pick: [
+          { en: ['Yes! We will print the cards today.', 'Good idea. Let us print the cards today.', 'That is a wonderful idea. Nobody should feel lost on our street.'] },
+          { en: ['Good. They print the cards for us.', 'Good. They will print the cards for us.', 'Great, so the family will print some cards for us.'], no: 'יעקב מחייך. הם עוד לא יודעים לקרוא אנגלית. אנחנו נדפיס בשבילם, ולא הם בשבילנו.' },
+          { en: ['We can print a big contract.', 'Good idea. We will give them a contract to sign.', 'That is a wonderful idea. Let them sign a new contract today.'], no: 'גברת גולד מחווירה. שום חוזה! יעקב הציע להדפיס להם כרטיסים עם מילים.' }] }
+      ],
+      close: [
+        { at: 'houses', he: 'בערב תלויים כרטיסים על כל הדלתות ברחוב. הילדים של המשפחה החדשה רצים מדלת לדלת וקוראים אותם בקול.' },
+        { at: 'press', who: 'jacob', en: ['My father wanted to help too. He had no time.', 'My father wanted to print the contract in Hebrew too. The man told him that there was no time.', 'Now I remember. My father asked to print the contract in Hebrew as well, so that everyone could understand it. The guest told him that there was no time for that.'] },
+        { lock: 1, at: 'press', who: 'jacob', he: 'יעקב ניגש אל המגירה השנייה. גם עליה יש רמז.' },
+        { who: 'jacob', paper: 'קורא מהחוזה', he: 'במגירה מחכה הדף השני של החוזה.', en: ['Page two: No light. No ships. No shops.', 'Page two: The big light must be off. No ship may come here. All the shops must close.', 'Page two: From today the lighthouse stays dark, no ship may enter the harbour, and every shop stays closed for as long as this contract lives.'] },
+        { who: 'dan', en: ['So this is why we had no light! But where is the end?', 'So this is why my father turned the light off. But this is not the end of the contract.', 'So this is why they made my father turn the light off. But every contract has an end, and I do not see it on this page.'] }
+      ]
+    },
+    {
+      open: [
+        { at: 'press', who: 'jacob', he: 'יעקב מחכה לך ליד ערמה גבוהה של נייר חלק.', en: ['Our newspaper is very small. We can make it big!', 'The Harbour News is only one small page. Now we can print stories in it too.', 'Until now, The Harbour News was one small page that the teacher wrote by hand. With our machine, we can print real stories in it.'] },
+        { who: 'teacher', at: 'press', en: ['People read it. We can ask them about the contract!', 'Everybody reads the newspaper. We can ask the people about the old contract.', 'Everybody on this street reads the newspaper, so why not ask our readers about the old contract? Somebody must remember something.'], pick: [
+          { en: ['Yes! We will ask the people.', 'Yes. We will ask the people what they remember.', 'You are right. One good question in the newspaper can open many doors.'] },
+          { en: ['No. The people do not read it.', 'No. Nobody reads our newspaper.', 'It will not help, because nobody on this street reads the newspaper.'], no: 'המורה מתפלאת. היא בדיוק אמרה שכולם קוראים את העיתון. בגלל זה כדאי לשאול בו.' },
+          { en: ['Yes! We will sell the contract.', 'Yes. We will sell the old contract in the newspaper.', 'You are right. Somebody will surely want to buy the old contract from us.'], no: 'יעקב צוחק. לא מוכרים את החוזה! המורה הציעה לשאול את הקוראים מה הם זוכרים.' }] }
+      ],
+      close: [
+        { at: 'press', he: 'העיתון נחטף עד העותק האחרון. לפנות ערב מישהו משאיר מכתב מתחת לדלת של בית הדפוס.' },
+        { who: 'jacob', paper: 'קורא מהמכתב', en: ['I know the man. He had a green boat. His name was Finn.', 'I remember the man with the contract. He had a boat with a green sail, and his name was Finn.', 'I was only a child, but I remember the man who brought the contract. He came in a small boat with a green sail, and everyone called him Finn.'] },
+        { who: 'gold', en: ['Our Finn? No! He was a little boy.', 'Our Mr. Finn? That cannot be right. Twenty years ago he was a little boy.', 'Our Mr. Finn? But that is impossible. Twenty years ago he was still a little boy who sold apples with his father.'] },
+        { who: 'ben', en: ['With his father? His father is Finn too!', 'He has a father. His father is Mr. Finn too.', 'He came here with his father, you say? Then there was another Mr. Finn before him.'] }
+      ]
+    },
+    {
+      open: [
+        { at: 'press', he: 'בלילה הרוח שברה את החלון של בית הדפוס. הדפים עפו לכל עבר, והדיו נשפך על השולחן.' },
+        { who: 'jacob', en: ['Oh no! There is ink on the words.', 'What a night! The wind broke the window, and now there is ink on the pages.', 'What a night! The wind broke the window, the pages flew everywhere, and half of the words are under the ink. We must save what we can.'] },
+        { who: 'sam', at: 'press', en: ['I can fix the window. You can fix the pages.', 'I will fix the window. You can fix the pages.', 'Give me one hour for the window. The pages are your job, because I am better with wood than with words.'], pick: [
+          { en: ['Good. I will fix the pages.', 'Thank you, Sam. I will fix the pages.', 'It is a deal. You save the window, and I will save the words.'] },
+          { en: ['Good. I will fix the window.', 'Thank you, Sam. I will fix the window.', 'It is a deal. You save the pages, and I will work on the window.'], no: 'סם מרים גבה. הוא הנגר, והחלון הוא העבודה שלו. לך הוא השאיר את הדפים.' },
+          { en: ['Good. You can fix it all.', 'Thank you, Sam. You can fix everything.', 'It is a deal. You can do both, and I will go home and sleep.'], no: 'סם מגרד בראש. הוא הציע לחלק את העבודה: חלק בשבילו וחלק בשבילך.' }] }
+      ],
+      close: [
+        { at: 'press', he: 'כשסם מתקן את הקיר שליד החלון, נופלת ממנו קופסה קטנה. גם היא ננעלה במילה.' },
+        { lock: 1, at: 'press', who: 'jacob', he: 'זה הכתב של אבא של יעקב. גם כאן הוא השאיר רמז.' },
+        { who: 'jacob', paper: 'קורא מהחוזה', he: 'בקופסה מקופל דף אחד. כמעט כולו מכוסה בדיו.', en: ['Page three: This contract ends when the light...', 'Page three: This contract will end on the day when the light...', 'Page three: This contract will come to its end on the day when the light of the harbour...'] },
+        { who: 'jacob', en: ['There is ink on the last words! I cannot read it.', 'And here the ink starts. I cannot read the end of the line.', 'And exactly here the ink begins. The most important words in the whole contract, and I cannot read even one of them.'] },
+        { who: 'dan', en: ['The light? My light?', 'The light of the harbour? That is my light!', 'The light of the harbour? But that is my lighthouse! Somebody has to know how this line ends.'] }
+      ]
+    },
+    {
+      open: [
+        { at: 'press', who: 'finn', he: 'מר פין עומד בפתח של בית הדפוס. הפעם הוא בא בלי סחורה, ובלי חיוך.', en: ['I read your newspaper. The man was my father.', 'I read your newspaper. The man with the contract was my father.', 'I read your newspaper three times. The man with the green sail was my father, and I did not want anyone to know it.'] },
+        { who: 'finn', at: 'press', en: ['I am sorry. My father had this contract too. I will bring it.', 'I am sorry. My father kept the same contract in a box. I want to give it to you.', 'I cannot change what he did, but I can change what I do. My father kept a second contract in a box, and I want you to have it.'], pick: [
+          { en: ['Thank you. Please bring it.', 'Thank you, Mr. Finn. Please bring us the box.', 'It is not easy to say that. Thank you, Mr. Finn, and please bring us the box.'] },
+          { en: ['No. It costs too much.', 'No, thank you. We do not want to pay for it.', 'We know your prices, Mr. Finn. How much do you want for it this time?'], no: 'מר פין משפיל את העיניים. הפעם הוא לא מוכר כלום. הוא רוצה לתת לנו את החוזה של אבא שלו.' },
+          { en: ['Good. Your father can come here.', 'Good. Then your father can come and open the box.', 'It will be nice to meet your father. When is he coming with the box?'], no: 'מר פין מניד בראשו. אבא שלו לא יבוא. מר פין עצמו יביא לנו את הקופסה.' }] }
+      ],
+      close: [
+        { at: 'press', who: 'finn', he: 'מר פין מניח על השולחן קופסת ברזל קטנה.', en: ['My father locked it with a word too.', 'My father learned this from the printer. It opens with a word.', 'My father liked the idea of the old printer, so he locked his own box with a word as well.'] },
+        { lock: 1, at: 'press', who: 'finn', he: 'על המכסה של הקופסה חרוט רמז.' },
+        { at: 'press', he: 'הקופסה נפתחת. בפנים מונח החוזה כולו, שלושה דפים בלי כתם אחד.' },
+        { who: 'jacob', en: ['Stop! We will read it together. All of us!', 'Stop! Let us not read it alone. Tomorrow we will all read it together.', 'Wait! Twenty years ago everyone signed and nobody read. This time we will do it the other way. Tomorrow we will sit together, and we will hear every line.'] },
+        { who: 'sam', en: ['I have twelve chairs.', 'We can sit together. I have twelve chairs.', 'We will need a place to sit. As it happens, I have twelve chairs, and they have been waiting for a meeting for twenty years.'] }
+      ]
+    },
+    {
+      open: [
+        { at: 'houses', who: 'gold', he: 'כל הרחוב מדבר על האספה של הערב.', en: ['We will read the contract tonight. Can you read it to us?', 'The meeting is tonight. We want you to read the contract to us.', 'The meeting is tonight, and we all agree on one thing: we would like you to read the contract to us.'], pick: [
+          { en: ['Yes. I will read every line.', 'Yes, I will read it to you. Every line!', 'Yes, of course. I will read it slowly, from the first word to the last.'] },
+          { en: ['Yes. I will write my name on it.', 'Yes, I will sign the contract tonight.', 'Yes, of course. Just show me where to sign.'], no: 'גברת גולד נבהלת. בפעם הקודמת כולם חתמו בלי לקרוא. הפעם מבקשים ממך לקרוא, לא לחתום.' },
+          { en: ['Yes. You can read it to me.', 'Yes, I will listen when you read it.', 'Yes, of course. I will sit down and listen to you.'], no: 'גברת גולד מחייכת. לא היא תקרא הערב. כל הרחוב רוצה לשמוע את זה ממך.' }] }
+      ],
+      close: [
+        { at: 'meeting', he: 'על שנים עשר הכיסאות של סם יושבים אנשי הרחוב. נהיה שקט, וכולם מסתכלים עליך. החוזה כבר פתוח, ונשאר רק הדף השלישי.' },
+        { who: 'jacob', at: 'meeting', paper: 'קורא מהחוזה', en: ['Seven nights of light, and this contract ends.', 'If the light is on for seven nights, this contract ends.', 'If the light of the harbour shines for seven nights, one after the other, this contract comes to its end, and the street belongs to its people again.'] },
+        { who: 'dan', at: 'meeting', he: 'דן קם פתאום מהכיסא ופותח את היומן שלו בידיים רועדות.', en: ['My light was on for seven nights! What does it say now?', 'I wrote it in my book. The light was on for seven nights! So what happens now?', 'It is all here in my book. The light has already been on for seven nights, one after the other! So tell us, what does this mean for our street?'], pick: [
+          { en: ['The contract ends. The street is ours!', 'It means that the contract ends today. The street is ours!', 'It means that the contract has come to its end, and the street belongs to its people again.'] },
+          { en: ['The light must be off now.', 'It means that we must turn the light off tonight.', 'It means that we have to turn the light off, because seven nights are enough.'], no: 'דן מחבק את היומן. לכבות את האור? כדאי לחזור לדף השלישי ולבדוק מה קורה אחרי שבעה לילות של אור.' },
+          { en: ['We have no shops for seven nights.', 'It means that the shops must close for seven nights.', 'It means that all the shops have to stay closed for seven more nights.'], no: 'ברחוב מתחילים להתלחש. בדף השלישי לא כתוב לסגור שום דבר. כתוב בו מה קורה לחוזה אחרי שבעה לילות.' }] },
+        { who: 'finn', at: 'meeting', he: 'כל הרחוב מוחא כפיים. רק מר פין נשאר לשבת.', en: ['I am happy. Can I sell here? It will be fair!', 'I am very happy for you. Can I still sell here? This time my prices will be fair.', 'I have never been so happy to lose a deal. Is there still room on this street for a trader who tells the truth?'] },
+        { at: 'light', he: 'מאוחר בלילה דן עולה למגדלור, והאור שוטף את כל הנמל. החוזה הישן נגמר, והרחוב שוב שייך לאנשים שגרים בו. ולך.' }
+      ]
+    }
+  ];
   // משפט הפתיחה והסיבה של כל מזמין, בגובה השני והשלישי
   const ASK = {
     gold: { hi: ['Hello, this is Mrs. Gold.', 'Good morning, my dear, this is Mrs. Gold.'], why: ['My family is coming today.', 'All my grandchildren are coming to visit me today, and they are always hungry.'] },
@@ -100,9 +202,10 @@
     teacher: { hi: ['Hello, I am the teacher.', 'Good morning, I teach in the small school behind the hill.'], why: ['We have a party at school.', 'My class finished a very long book, so we are going to celebrate.'] },
     captain: { hi: ['This is the captain.', 'This is the captain of the ship in the harbour.'], why: ['My men are hungry.', 'We lost most of our food in the storm, and we leave this evening.'] },
     dan: { hi: ['This is Dan.', 'This is Dan, from the lighthouse.'], why: ['I do not go out in the rain.', 'I do not like to walk among people, so please leave it at my door.'] },
+    jacob: { hi: ['Hello, this is Jacob.', 'Good morning, this is Jacob from the print shop.'], why: ['I work all day today.', 'I have a whole book to print by tomorrow, and I forgot to eat again.'] },
     nurse: { hi: ['Hello, I am the nurse.', 'Good afternoon, I am the nurse from the little hospital.'], why: ['We have new people here.', 'We have several new patients, and the kitchen is not ready yet.'] }
   };
-  Object.assign(PEOPLE, { teacher: { n: 'המורה', en: 'the teacher', f: 1, job: 'מבית הספר' }, nurse: { n: 'האחות', en: 'the nurse', f: 1, job: 'מבית החולים' } });
+  Object.assign(PEOPLE, { teacher: { n: 'המורה', en: 'the teacher', f: 1, job: 'מבית הספר' }, nurse: { n: 'האחות', en: 'the nurse', f: 1, job: 'מבית החולים' }, jacob: { n: 'יעקב', en: 'Jacob', job: 'המדפיס' }, travellers: { n: 'הנוסעים', en: 'the travellers', job: 'הגיעו בסירה' } });
   const SIGNS = {
     bread: [['We have fresh bread', 'יש לנו לחם טרי'], ['Do not go home without bread', 'אל תלכו הביתה בלי לחם'], ['Our bread was in the oven ten minutes ago', 'הלחם שלנו יצא מהתנור לפני עשר דקות']],
     applecake: [['We have good apple cake', 'יש לנו עוגת תפוחים טובה'], ['Come in and try our apple cake', 'היכנסו ונסו את עוגת התפוחים שלנו'], ['Buy two cakes and get the third one free', 'קונים שתי עוגות ומקבלים את השלישית חינם']],
@@ -120,9 +223,10 @@
   // פירושים שהמאגר לא מכיר, או שיש להם כאן משמעות מסוימת
   const GLOSS = {
     loaf: 'כיכר לחם', loaves: 'כיכרות לחם', jar: 'צנצנת', bar: 'חפיסת סבון', bars: 'חפיסות סבון', coin: 'מטבע', deal: 'עסקה', trader: 'סוחר', harbour: 'נמל', contract: 'חוזה', miller: 'טוחן', bag: 'שק', bags: 'שקים', piece: 'חתיכה', pieces: 'חתיכות', order: 'הזמנה', broken: 'שבור', left: 'עזבו', last: 'אחרון', line: 'שורה', sign: 'לחתום', signed: 'חתמו', light: 'אור', lit: 'הדליק', off: 'כבוי', dark: 'חשוך', street: 'רחוב', oven: 'תנור', back: 'בחזרה', time: 'שעה', by: 'עד', 'o\'clock': 'השעה', apiece: 'כל אחד', partner: 'שותף', dear: 'יקר', once: 'פעם אחת', twice: 'פעמיים', fee: 'תשלום נוסף',
-    mrs: 'גברת', mr: 'מר', gold: 'גולד', ben: 'בן', sam: 'סם', dan: 'דן', finn: 'פין', monday: 'יום שני', table: 'שולחן', made: 'עשוי', make: 'לעשות', makes: 'עושה', wood: 'עץ', free: 'חינם', own: 'של עצמו', men: 'אנשים', job: 'עבודה', watch: 'להסתכל', watched: 'הסתכלתי', mine: 'שלי', yours: 'שלך', ours: 'שלנו', none: 'אף אחד', rather: 'מעדיף', since: 'מאז', until: 'עד', although: 'למרות ש', except: 'חוץ מ', nowhere: 'בשום מקום', somebody: 'מישהו', someone: 'מישהו', anyone: 'מישהו', nobody: 'אף אחד', everybody: 'כולם', everyone: 'כולם', everything: 'הכול', nothing: 'שום דבר', something: 'משהו', myself: 'בעצמי', himself: 'בעצמו', perhaps: 'אולי', may: 'יכול', might: 'אולי', must: 'חייב', lowest: 'הנמוך ביותר', best: 'הטוב ביותר', else: 'אחר', used: 'נהג', still: 'עדיין', latest: 'לכל המאוחר',
-    a: 'אחד, כלשהו', an: 'אחד, כלשהו', am: 'צורה של הפועל להיות. בדרך כלל לא מתרגמים אותה', be: 'להיות', been: 'היה', has: 'יש לו', will: 'מציין עתיד', would: 'היה רוצה', seen: 'ראיתי', done: 'עשה', eaten: 'אכלו', written: 'כתב', out: 'החוצה', as: 'כמו', lot: 'הרבה', cannot: 'לא יכול', hi: 'היי', workshop: 'בית מלאכה', worry: 'לדאוג', sail: 'להפליג', joy: 'שמחה', belong: 'להיות שייך', english: 'אנגלית', dusty: 'מאובק', grandchildren: 'נכדים', neighbour: 'שכן', little: 'קטן, מעט', naturally: 'כמובן',
-    rest: 'השאר', break: 'להישבר', course: 'כמובן (of course)', end: 'סוף', single: 'אחד בלבד', turned: 'כיבה (turned off)', right: 'ממש', raining: 'יורד גשם', rains: 'יורד גשם', saw: 'ראה, ראיתי', things: 'דברים', well: 'טוב, היטב', took: 'לקח', fair: 'הוגן', cheapest: 'הזול ביותר', yesterday: 'אתמול'
+    mrs: 'גברת', mr: 'מר', gold: 'גולד', ben: 'בן', sam: 'סם', dan: 'דן', finn: 'פין', monday: 'יום שני', table: 'שולחן', made: 'עשוי', make: 'לעשות', makes: 'עושה', wood: 'עץ', free: 'חינם, פנוי', own: 'של עצמו', men: 'אנשים', job: 'עבודה', watch: 'להסתכל', watched: 'הסתכלתי', mine: 'שלי', yours: 'שלך', ours: 'שלנו', none: 'אף אחד', rather: 'מעדיף', since: 'מאז', until: 'עד', although: 'למרות ש', except: 'חוץ מ', nowhere: 'בשום מקום', somebody: 'מישהו', someone: 'מישהו', anyone: 'מישהו', nobody: 'אף אחד', everybody: 'כולם', everyone: 'כולם', everything: 'הכול', nothing: 'שום דבר', something: 'משהו', myself: 'בעצמי', himself: 'בעצמו', perhaps: 'אולי', may: 'יכול', might: 'אולי', must: 'חייב', lowest: 'הנמוך ביותר', best: 'הטוב ביותר', else: 'אחר', used: 'נהג', still: 'עדיין', latest: 'לכל המאוחר',
+    a: 'אחד, כלשהו', an: 'אחד, כלשהו', am: 'צורה של הפועל להיות. בדרך כלל לא מתרגמים אותה', be: 'להיות', been: 'היה', has: 'יש לו', will: 'מציין עתיד', would: 'היה רוצה', seen: 'ראיתי', done: 'עשה', eaten: 'אכלו', written: 'כתב', out: 'החוצה', as: 'כמו', lot: 'הרבה', cannot: 'לא יכול', hi: 'היי', workshop: 'בית מלאכה', worry: 'לדאוג', joy: 'שמחה', belong: 'להיות שייך', english: 'אנגלית', dusty: 'מאובק', grandchildren: 'נכדים', neighbour: 'שכן', little: 'קטן, מעט', naturally: 'כמובן',
+    rest: 'השאר', break: 'להישבר', course: 'כמובן (of course)', end: 'סוף', single: 'אחד בלבד', turned: 'כיבה (turned off)', right: 'ממש', raining: 'יורד גשם', rains: 'יורד גשם', things: 'דברים', well: 'טוב, היטב', took: 'לקח', fair: 'הוגן', cheapest: 'הזול ביותר', yesterday: 'אתמול',
+    jacob: 'יעקב', parts: 'חלקים', cards: 'כרטיסים', let: 'לתת, בואו (let us)', readers: 'קוראים', oh: 'אוי', ink: 'דיו', belongs: 'שייך', plenty: 'הרבה, די והותר', present: 'מתנה', whatever: 'מה שלא', printer: 'מדפיס', sail: 'מפרש, להפליג', room: 'מקום, חדר', second: 'שני', locked: 'נעל, נעול', over: 'נגמר, מעל', turn: 'לכבות (turn off)', hotter: 'חם יותר', exam: 'מבחן', shelves: 'מדפים', dough: 'בצק', electric: 'חשמלי', saw: 'ראה, ראיתי, מסור', press: 'בית דפוס', travellers: 'נוסעים', bigger: 'גדול יותר', grocery: 'מכולת'
   };
-  return { PEOPLE, DAYS, ASK, SIGNS, HINTS, GLOSS };
+  return { PEOPLE, DAYS, CHAPTER, ASK, SIGNS, HINTS, GLOSS };
 });
