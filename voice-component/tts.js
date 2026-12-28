@@ -1,13 +1,13 @@
 // הקראה באנגלית בלי רשת. פועל בתהליך נפרד, כדי שהמסך לא ייתקע בזמן שהקול נוצר
 const path = require('path');
-const VOICE = 'kristin-medium-1'; // שינוי של הקול או של ההגדרות מחייב שינוי כאן, כדי שלא ייעשה שימוש בקובצי קול ישנים
+const VOICE = 'kokoro-bella-1'; // שינוי של הקול או של ההגדרות מחייב שינוי כאן, כדי שלא ייעשה שימוש בקובצי קול ישנים
 let engine;
 function load(dir) {
   if (engine) return engine;
   const f = n => path.join(dir, n).split(path.sep).join('/');
   engine = require('./vendor/sherpa-onnx/index.js').createOfflineTts({
-    offlineTtsModelConfig: { offlineTtsVitsModelConfig: { model: f('en_US-kristin-medium.onnx'), tokens: f('tokens.txt'), dataDir: f('espeak-ng-data'), noiseScale: .5, noiseScaleW: .6, lengthScale: 1 }, numThreads: 1, debug: 0, provider: 'cpu' },
-    maxNumSentences: 1
+    offlineTtsModelConfig: { offlineTtsKokoroModelConfig: { model: f('model.int8.onnx'), voices: f('voices.bin'), tokens: f('tokens.txt'), dataDir: f('espeak-ng-data'), lengthScale: 1 }, numThreads: 1, debug: 0, provider: 'cpu' },
+    maxNumSentences: 1, silenceScale: 1
   });
   return engine;
 }
@@ -22,9 +22,10 @@ function wav(samples, rate) {
 }
 function say(dir, text) {
   const t = clean(text);
-  const a = load(dir).generate({ text: t, sid: 0, speed: .85 });
-  if (!a.samples.length) throw new Error('empty audio');
-  const pad = Math.round(a.sampleRate * .12), s = new Float32Array(a.samples.length + pad * 2); s.set(a.samples, pad);
+  const a = load(dir).generate({ text: t, sid: 1, speed: .85 }), x = a.samples, edge = Math.round(a.sampleRate * .05);
+  let from = 0, to = x.length; while (from < to && Math.abs(x[from]) < .003) from++; while (to > from && Math.abs(x[to - 1]) < .003) to--; // השקט הארוך שהקול מוסיף בקצוות
+  if (from >= to) throw new Error('empty audio');
+  from = Math.max(0, from - edge); to = Math.min(x.length, to + edge); const pad = Math.round(a.sampleRate * .08), s = new Float32Array(to - from + pad * 2); s.set(x.subarray(from, to), pad);
   return wav(s, a.sampleRate);
 }
 module.exports = { VOICE, clean, say, load };

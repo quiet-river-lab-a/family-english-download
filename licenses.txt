@@ -7,8 +7,7 @@ sherpa-onnx 1.13.8, Apache License 2.0. See apache-2.0.txt. https://github.com/k
 fflate, MIT. See fflate.txt. https://github.com/101arrowz/fflate
 espeak-ng and its language data, GNU GPL v3. https://github.com/espeak-ng/espeak-ng (source code is available there)
 
-Voice: Piper voice en_US-kristin-medium, https://huggingface.co/rhasspy/piper-voices
-Trained from scratch by Bryce Beattie on public domain recordings from LibriVox.org. https://brycebeattie.com/files/tts/
+Voice: Kokoro v0.19, voice af_bella, by hexgrad, Apache License 2.0. See apache-2.0.txt. https://huggingface.co/hexgrad/Kokoro-82M
 The recordings in resources/app/audio were generated with this voice.
 
 The voice component (resources/app/tts.js together with resources/app/vendor/sherpa-onnx, which contains espeak-ng) runs as a separate

@@ -14,16 +14,31 @@ let BASE, me, G, P, stale;
 /* ---------- קול ---------- */
 const player = new Audio();
 const urlOf = (t, aud) => aud ? `pack/${encodeURIComponent(aud.pack)}/${encodeURIComponent(aud.file)}` : 'voice?t=' + encodeURIComponent(t);
+const ready = new Map(); // הקול אחרי חיזוק וחידוד, מוכן להשמעה
+function loud(t, aud) {
+  const u = urlOf(t, aud), old = ready.get(u); if (old) { ready.delete(u); ready.set(u, old); return old; }
+  const p = strong(u, aud ? 44100 : 24000).catch(() => u); // אם החיזוק נכשל, נשמע הקול הרגיל
+  ready.set(u, p); p.then(r => { if (r === u && ready.get(u) === p) ready.delete(u); });
+  if (ready.size > 60) { const [k, v] = ready.entries().next().value; ready.delete(k); v.then(r => r !== k && r !== player.src && URL.revokeObjectURL(r)); }
+  return p;
+}
+async function strong(u, rate) {
+  const r = await fetch(u); if (!r.ok) throw new Error('no voice');
+  const a = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await r.arrayBuffer()); if (a.duration > 60) return u;
+  const x = new Float32Array(a.length); for (let c = 0; c < a.numberOfChannels; c++) { const d = a.getChannelData(c); for (let i = 0; i < d.length; i++) x[i] += d[i] / a.numberOfChannels; }
+  return URL.createObjectURL(new Blob([Voice.wav(Voice.shape(x, rate), rate)], { type: 'audio/wav' }));
+}
 let playing = 0;
-function play(t, aud) { // מחזיר true כשההשמעה הסתיימה, false כשאין קול
+async function play(t, aud) { // מחזיר true כשההשמעה הסתיימה, false כשאין קול
   const n = ++playing; player.pause();
+  const src = await loud(t, aud); if (n !== playing) return true;
   return new Promise(yes => {
     const end = ok => { if (n === playing) { player.onended = player.onerror = null; } yes(ok); };
-    player.onended = () => end(true); player.onerror = () => end(false); player.src = urlOf(t, aud); player.play().catch(e => end(e.name === 'AbortError'));
+    player.onended = () => end(true); player.onerror = () => end(false); player.src = src; player.play().catch(e => end(e.name === 'AbortError'));
   });
 }
 const hush = () => { playing++; player.pause(); };
-const warm = q => { const l = L => L.filter(Boolean).forEach(u => fetch(u).catch(() => {})); if (!me?.sound) return; l([q.audio && urlOf(q.audio, q.aud), q.say && !q.audio && urlOf(q.say, q.aud)]); };
+const warm = q => { if (!me?.sound) return; const t = q.audio || q.say; if (t) loud(t, q.aud); };
 
 /* ---------- כניסה ---------- */
 async function boot() {
@@ -113,7 +128,7 @@ function next() {
     if (it.kind !== 'sent' && it.kind !== 'quest' && !G.met.has(it.id) && !['sort', 'type', 'fix'].includes(G.g) && (!seen && !me.an.met.has(it.id) && !probing || x && !x.done && x.bad >= 3 && !x.lastOk || it.kind === 'rule' && !me.an.met.has(it.id))) return meet(it);
     q = it.tale ? it : Learn.ask(me.cx, it, G.g);
   }
-  show(q); const n = (G.fixed || G.items)[G.i + 1]; if (n && G.fixed) { if (!n.tale) warm(n); } else if (n && me.sound && (n.kind === 'word')) fetch(urlOf(n.en, n.aud)).catch(() => {});
+  show(q); const n = (G.fixed || G.items)[G.i + 1]; if (n && G.fixed) { if (!n.tale) warm(n); } else if (n && me.sound && (n.kind === 'word')) loud(n.en, n.aud);
 }
 function meet(it) { // היכרות עם פריט חדש, או מבט נוסף על פריט שלא מצליח
   G.met.add(it.id); note('meet', it.id); G.q = null;
@@ -256,7 +271,7 @@ function read(t, eyes) { // הטקסט עצמו, לפני השאלות
   if (eyes) { shell(`${art}<h2 class="en" style="margin-top:14px;font-size:28px">${esc(t.title)}</h2>${test}<p class="tale">${para(t)}</p>${test ? '' : t.text.some(x => x.he) ? '<p class="heb" id="heb">לחיצה על משפט מציגה את התרגום שלו</p>' : me.sound && me.kid.skills.l ? '<p class="heb">לחיצה על משפט משמיעה אותו</p>' : ''}<div class="acts" style="justify-content:center;margin:14px 0 0"><button class="main" data-a="next">קראתי, אפשר לשאול</button></div>`); return; }
   shell(`${art}<h2 class="en" style="margin-top:14px;font-size:28px">${esc(t.title)}</h2>${test}<p>מקשיבים עד הסוף, ואז עונים</p><button class="ear" data-a="tell" aria-label="להשמיע את הסיפור">${spk}</button><p id="txt"></p><button class="main" data-a="next">הקשבתי, אפשר לשאול</button>`); tell();
 }
-async function tell() { const g = G, t = G.tale; for (let i = 0; i < t.text.length; i++) { const n = playing, e = $('#txt'); if (e) e.textContent = `משפט ${i + 1} מתוך ${t.text.length}`; if (t.text[i + 1] && !t.text[i + 1].audio) fetch(urlOf(t.text[i + 1].en)).catch(() => {}); const ok = await play(t.text[i].en, t.text[i].audio && { pack: t.src, file: t.text[i].audio }); if (G !== g || playing !== n + 1) return; if (!ok) { if ($('#txt')) $('#txt').textContent = 'הקול לא זמין כרגע'; return; } } const e = $('#txt'); if (e) e.textContent = 'זה הסוף. אפשר לשמוע שוב'; }
+async function tell() { const g = G, t = G.tale; for (let i = 0; i < t.text.length; i++) { const n = playing, e = $('#txt'); if (e) e.textContent = `משפט ${i + 1} מתוך ${t.text.length}`; if (t.text[i + 1] && !t.text[i + 1].audio) loud(t.text[i + 1].en); const ok = await play(t.text[i].en, t.text[i].audio && { pack: t.src, file: t.text[i].audio }); if (G !== g || playing !== n + 1) return; if (!ok) { if ($('#txt')) $('#txt').textContent = 'הקול לא זמין כרגע'; return; } } const e = $('#txt'); if (e) e.textContent = 'זה הסוף. אפשר לשמוע שוב'; }
 function line(i) { if (G.fixed) return; const s = G.tale.text[i]; $$('.tale span').forEach(e => e.classList.toggle('now', e.dataset.v == i)); const h = $('#heb'), t = s.he || (h ? 'למשפט הזה אין תרגום' : ''); if (h) h.textContent = t; else if ($('.say')) $('.say').textContent = t; if (G.q) G.help = 1; if (me.sound && me.kid.skills.l) play(s.en, s.audio && { pack: G.src, file: s.audio }); }
 function peek(m) { const e = $('#back'); e.hidden = false; e.innerHTML = para(G.tale, m ? G.q.from : null); G.help = 1; e.querySelector('mark')?.scrollIntoView({ block: 'nearest' }); }
 
