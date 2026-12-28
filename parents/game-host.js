@@ -47,7 +47,7 @@ const Big = (() => {
     say: t => typeof t === 'string' && t.trim() && t.length <= TEXT && me.sound ? play(t) : false, hush: () => hush(), ready: t => { if (typeof t === 'string' && t.trim() && t.length <= TEXT && me.sound) loud(t); },
     quiet(on) { if (me.sound === !on) return; me.sound = !on; keepSound(); hush(); think(); },
     store(json, o) {
-      o = obj(o); if (typeof json !== 'string' || new Blob([json]).size > 64000) bad('השמירה גדולה מדי'); if (o.v !== now.g.save) bad('v שונה מ-save שב-game.json'); if (!Array.isArray(o.rank) || !o.rank.length || o.rank.length > 4 || !o.rank.every(n => Number.isSafeInteger(n) && n >= 0)) bad('rank'); if (now.trial) return true;
+      o = obj(o); if (typeof json !== 'string' || new Blob([json]).size > 64000) bad('השמירה גדולה מדי'); if (o.v !== now.g.save) bad('v שונה מ-save שב-game.json'); if (!Array.isArray(o.rank) || !o.rank.length || o.rank.length > 4 || !o.rank.every(n => Number.isSafeInteger(n) && n >= 0)) bad('rank'); if (now.trial) { api.tried?.set(now.g.id, json); return true; }
       now.save = { v: o.v, rank: o.rank, line: str(o.line, 60), hook: str(o.hook, 160), state: json }; now.timer ||= setTimeout(flushSave, SAVE); return true;
     },
     playing() { const w = now; clearTimeout(w.slow); w.on = true; $('.gload')?.remove(); w.frame.focus(); if (document.hidden) tell('pause'); },
@@ -72,7 +72,7 @@ const Big = (() => {
         if (now !== w || !d) return; if (d.ack) return w.acked?.();
         try { if (!Object.hasOwn(calls, d.m)) bad('אין פעולה כזאת'); const v = await calls[d.m](...(Array.isArray(d.a) ? d.a : [])); p.postMessage({ id: d.id, v }); } catch (x) { p.postMessage({ id: d.id, error: x.message }); }
       };
-      let save = null; try { save = !w.trial && g.saved ? JSON.parse(g.saved.state) : null; } catch { return fail('השמירה של המשחק לא נקראת'); }
+      let save = null; try { save = w.trial ? !start && api.tried ? JSON.parse(api.tried.get(id)) : null : g.saved ? JSON.parse(g.saved.state) : null; } catch { return fail('השמירה של המשחק לא נקראת'); }
       f.contentWindow.postMessage({ fe: API, init: { api: API, trial: w.trial, start, learner: learner(), sound: me.sound, words: words(), texts: texts(), save } }, '*', [port2]); // למסגרת סגורה אין כתובת, ולכן '*'. ההודעה מגיעה רק אליה
     };
     addEventListener('message', hello); w.off = () => removeEventListener('message', hello); w.slow = setTimeout(() => fail('המשחק לא נפתח. אפשר לחזור ולנסות שוב'), WAIT); f.src = g.url; $('.game').prepend(f);

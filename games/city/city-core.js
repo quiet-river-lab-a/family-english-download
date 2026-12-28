@@ -1,6 +1,6 @@
 // משחק העיר: הכללים, הכלכלה והטקסטים שנבנים לפי המצב. בלי מסך ובלי קבצים, ולכן נבדק לבד.
 // מה שקורה בכל יום נגזר ממספר היום, ולכן אותו יום נראה אותו דבר בכל מחשב, ובשמירה יש רק את מה שהשחקן עשה
-(function (root, make) { if (typeof module !== 'undefined') module.exports = make(require('./city-story.js'), require('./city-press.js')); else root.City = make(root.CityStory, root.CityPress); })(this, function (S, Press) {
+(function (root, make) { if (typeof module !== 'undefined') module.exports = make(require('./city-story.js'), require('./city-press.js'), require('./city-asks.js')); else root.City = make(root.CityStory, root.CityPress, root.CityAsks); })(this, function (S, Press, Asks) {
   const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
   const COLORS = { red: 'אדום', blue: 'כחול', green: 'ירוק', white: 'לבן' }, FEM = { red: 'אדומה', blue: 'כחולה', green: 'ירוקה', white: 'לבנה' };
   // one ו-many: השם במשפט. at: איפה מוכרים או מכינים. cost: מחיר קנייה. price: מחיר מכירה רגיל. day: היום שבו המוצר מופיע
@@ -133,6 +133,11 @@
     if (o.bad) out.push({ en: [`${cap(num(o.bad))} are bad.`, `${cap(num(o.bad))} of them are bad. Sorry!`, `By the way, ${num(o.bad)} of them got wet in the storm and cannot be used, but who counts?`][h - 1], tag: 'bad' });
     return out;
   }
+  // כמה חסר מסחורה מסוימת לכל מה שעוד מחכה היום, כדי שהמשחק יציע את הכמות לבד. מה שכבר במחסן מנוכה
+  function short(st, g) {
+    const have = { ...st.goods }, need = {}, want = (id, n) => { const k = Math.min(have[id] || 0, n); have[id] = (have[id] || 0) - k; n -= k; if (!n) return; const { g } = split(id), R = RECIPES[g]; if (!R) { need[g] = (need[g] || 0) + n; return; } const t = Math.ceil(n / batch(st, g)); have[id] += t * batch(st, g) - n; for (const [u, m] of Object.entries(R.use)) want(u, m * t); };
+    plan(st.day, st.tier).orders.forEach((_, i) => { if (!st.orders[i]) order(st.day, i, st.tier).items.forEach(x => { if (open(st).includes(split(x.id).g)) want(x.id, x.n); }); }); if (!need[g] && open(st).includes('bread')) want('bread', (have.bread || 0) + 1); return need[g] || 0;
+  }
   const total = (o, n) => n * o.price + (o.fee || 0), gets = (o, n) => Math.max(0, n - (o.bad || 0));
 
   /* ---- הלקוחות בדוכן ---- */
@@ -146,6 +151,9 @@
     const many = amount(id, n), en = h === 1 ? `${cap(many)}, please.` : hint ? `${S.HINTS[g]} ${n === 1 ? 'One is enough.' : `I will take ${num(n)}, please.`}` : h === 2 ? from(r, [`Can I have ${many}, please?`, `I want ${many}, please.`, `Hello! ${cap(many)}, please.`]) : from(r, [`Good afternoon. I would like ${many}, if you still have any.`, `My neighbour told me about this shop. Could I please have ${many}?`, `I am in a hurry, so just give me ${many}, please.`]);
     return { i, id, n, en, look, hint: !!hint, pay: priceOf(st, g) * n + (has(st, 'fountain') ? 1 : 0), walks, no: ['Too much! Goodbye.', `${cap(coins(priceOf(st, g)))}? That is too much for me.`, `${cap(coins(priceOf(st, g)))}? I am sorry, but I can find it for less at another place.`][h - 1] };
   }
+  // כל לקוח שני בא עם בקשה אחרת ולא כדי לקנות (city-asks.js). מי שעזר בלי טעות מקבל יותר
+  const ask = (st, i, h) => { const look = Math.floor(rnd(`look${st.day}/${i}`)() * 6); return i % 2 ? Asks.ask({ day: st.day, i: i >> 1, look, h, built: st.built, rnd }) : null; }, THANKS = 4;
+  function thank(st, clean) { const n = clean ? THANKS + Math.min(4, st.day >> 1) : 2; earn(st, n); st.rep++; if (!clean) st.sum.bad++; return n; }
   const priceOf = (st, g) => { const p = GOODS[g].price + (GOODS[g].at === 'grocery' && has(st, 'shelves') ? 1 : 0), l = st.price[g] || 0; return l > 0 ? p + Math.max(1, Math.round(p * .35)) : l < 0 ? p - Math.max(1, Math.round(p * .2)) : p; };
   // מה לא מתאים בין מה שהתבקש למה שניתן. מחזיר את המילים שלא נקראו נכון
   function compare(want, gave) {
@@ -156,16 +164,22 @@
   const keysOf = items => [...new Set(items.flatMap(x => { const { c, G } = split(x.id); return [G.key, G.also, c, num(x.n)]; }).filter(Boolean))];
 
   /* ---- מצב המשחק ---- */
-  const fresh = (run = 1) => ({ v: 1, run, day: 1, step: 'open', min: TIME.start, coins: 40, rep: 0, goods: {}, due: [], orders: {}, built: [], books: [], price: {}, sign: 0, help: [], once: [], tall: {}, ch: 0, heard: 0, tier: 1, rank: 0, jobs: [], ed: [], drawer: 0, adj: { r: 0, l: 0, w: 0 }, row: { r: 0, l: 0, w: 0 }, sum: { in: 0, out: 0, sold: 0, sent: 0, bad: 0, solo: 0 }, pages: 0, at: 0 });
+  const fresh = (run = 1) => ({ v: 1, run, day: 1, step: 'open', min: TIME.start, coins: 40, rep: 0, goods: {}, due: [], orders: {}, built: [], books: [], price: {}, sign: 0, help: [], once: [], tall: {}, ch: 0, heard: 0, tier: 1, rank: 0, jobs: [], ed: [], drawer: 0, past: [], adj: { r: 0, l: 0, w: 0 }, row: { r: 0, l: 0, w: 0 }, sum: { in: 0, out: 0, sold: 0, sent: 0, bad: 0, solo: 0 }, pages: 0, at: 0 });
   // מה שמגיע מהקובץ נבדק כאן. מה שלא במבנה המוכר לא נכנס
-  function load(x) {
+  function load(x, deep = true) {
     if (!x || typeof x !== 'object' || x.v !== 1) return null; const s = fresh(), int = (v, a, b, d) => Number.isInteger(v) && v >= a && v <= b ? v : d, okId = i => { const { g, c, G } = split(String(i)); return Object.hasOwn(GOODS, g) && (G.color ? Object.hasOwn(COLORS, c) : c === undefined); };
     s.run = int(x.run, 1, 1e6, 1); s.day = int(x.day, 1, 1e5, 1); s.step = ['open', 'work', 'stall', 'close', 'sum'].includes(x.step) ? x.step : 'open'; s.min = int(x.min, TIME.start, TIME.end, TIME.start); s.coins = int(x.coins, 0, 1e7, 0); s.rep = int(x.rep, 0, 1e6, 0); s.sign = int(x.sign, 0, 1e5, 0); s.pages = int(x.pages, 0, 99, 0); s.at = int(x.at, 0, 1e9, 0); s.guest = int(x.guest, 0, 99, 0); s.many = int(x.many, 0, 14, 0); s.ch = int(x.ch, 0, S.CHAPTER.length, 0); s.heard = int(x.heard, 0, 1e5, 0); s.tier = int(x.tier, 0, 4, 1); s.rank = int(x.rank, 0, RANKS.length - 1, rankOf(s.rep)); s.jobs = Press.load(x.jobs); s.ed = Press.load(x.ed); s.drawer = int(x.drawer, 0, 1e5, 0);
     for (const [k, v] of Object.entries(x.goods || {})) if (okId(k) && int(v, 1, 9999, 0)) s.goods[k] = v; s.due = (Array.isArray(x.due) ? x.due : []).filter(d => d && okId(d.id) && int(d.n, 1, 9999, 0) && int(d.day, 1, 1e5, 0)).map(d => ({ id: d.id, n: d.n, day: d.day }));
     for (const [k, v] of Object.entries(x.orders || {})) if (/^\d$/.test(k) && ['done', 'late'].includes(v)) s.orders[k] = v; s.built = (Array.isArray(x.built) ? x.built : []).filter(b => Object.hasOwn(BUILD, b)); s.books = (Array.isArray(x.books) ? x.books : []).filter(b => Object.hasOwn(RECIPES, b));
     for (const [k, v] of Object.entries(x.price || {})) if (Object.hasOwn(GOODS, k) && GOODS[k].price && [-1, 0, 1].includes(v)) s.price[k] = v; s.help = (Array.isArray(x.help) ? x.help : []).filter(w => typeof w === 'string' && w.length < 60).slice(-20); s.once = (Array.isArray(x.once) ? x.once : []).filter(w => /^[hxprv][a-z0-9]{1,10}$/.test(w)).slice(-120);
-    for (const k of 'rlw') { if (int(x.tall?.[k], 1, 3, 0)) s.tall[k] = x.tall[k]; s.adj[k] = int(x.adj?.[k], -2, 2, 0); s.row[k] = int(x.row?.[k], -9, 9, 0); } for (const k of Object.keys(s.sum)) s.sum[k] = int(x.sum?.[k], 0, 1e7, 0); return s;
+    for (const k of 'rlw') { if (int(x.tall?.[k], 1, 3, 0)) s.tall[k] = x.tall[k]; s.adj[k] = int(x.adj?.[k], -2, 2, 0); s.row[k] = int(x.row?.[k], -9, 9, 0); } for (const k of Object.keys(s.sum)) s.sum[k] = int(x.sum?.[k], 0, 1e7, 0); if (deep) s.past = (Array.isArray(x.past) ? x.past : []).slice(0, KEEP).map(p => load(p, false)).filter(Boolean); return s;
   }
+  /* ---- כמה רחובות: מי שמתחיל מהיום הראשון שומר את הרחוב הקודם בתוך השמירה (past), ויכול לחזור אליו. run עולה בכל מעבר, ולכן המעבר האחרון קובע גם במחשב אחר ---- */
+  const KEEP = 4, begun = st => st.day > 1 || st.step !== 'open', away = st => { const { past, ...s } = structuredClone(st); return { ...s, past: [] }; };
+  const crowded = st => begun(st) && st.past.length >= KEEP ? st.past.reduce((a, p) => p.day < a.day || p.day === a.day && p.rep < a.rep ? p : a) : null; // הרחוב שיפנה מקום כשאין יותר: הכי פחות מתקדם
+  const moved = (st, to, past) => ({ ...to, run: st.run + 1, past: begun(st) ? [away(st), ...past] : past });
+  const restart = st => { const out = crowded(st), s = fresh(); s.adj = { ...st.adj }; s.row = { ...st.row }; return moved(st, s, st.past.filter(p => p !== out)); }; // הגובה של הטקסטים הוא של הילד ולא של הרחוב
+  const back = (st, i) => st.past[i] ? moved(st, away(st.past[i]), st.past.filter((_, k) => k !== i)) : st;
   /* ---- דרגת הרחוב: עולה עם המוניטין, ובכל עלייה הסוחרים אוספים מתנה ---- */
   const RANKS = [[0, 'רחוב נטוש'], [20, 'רחוב שמתעורר'], [60, 'רחוב שמדברים עליו'], [120, 'רחוב מבוקש'], [200, 'רחוב המסחר'], [300, 'גאוות הנמל'], [430, 'רחוב מפורסם'], [600, 'לב העיר'], [820, 'שער הים'], [1100, 'רחוב של אגדה']];
   const rankOf = rep => RANKS.findLastIndex(x => rep >= x[0]), ranked = st => { const n = rankOf(st.rep); if (n <= st.rank) return 0; const g = 10 * n; st.rank = n; st.coins += g; return g; }; // המתנה שהתקבלה עכשיו
@@ -233,5 +247,5 @@
     const h = level(st, s, stage); st.row[s] = ok ? Math.max(0, st.row[s]) + 1 : Math.min(0, st.row[s]) - 1; if (st.row[s] >= 4 && h < 3) { st.adj[s]++; st.row[s] = 0; return 1; } if (st.row[s] <= -2 && h > 1) { st.adj[s]--; st.row[s] = 0; return -1; } return 0;
   }
   function sign(st, h) { const g = [...plan(st.day).want, ...Object.keys(S.SIGNS)].find(g => S.SIGNS[g] && open(st).includes(g)); return { g, en: S.SIGNS[g][h - 1][0], he: S.SIGNS[g][h - 1][1] }; }
-  return { RANKS, rankOf, ranked, chapter, talks, closing, ended, visit, press: Press, NUM, COLORS, GOODS, RECIPES, STEPS, BUILD, TIME, PLAN, story: S, rnd, split, idOf, heName, heCount, heLack, heAgree, HEB, num, coins, amount, bare, clock, hour, has, open, plan, cost, news, order, orderText, offers, offerText, total, gets, forSale, stock, crowd, guest, priceOf, compare, keysOf, fresh, load, sample, last, newer, add, pass, canWork, buy, wrongs, batch, minutes, most, make, send, serve, build, offerBuild, printed, nextDay, towards, next, broke, chore, level, learned, sign, spend, earn, solo, tag };
+  return { RANKS, rankOf, ranked, chapter, talks, closing, ended, visit, press: Press, NUM, COLORS, GOODS, RECIPES, STEPS, BUILD, TIME, PLAN, story: S, rnd, split, idOf, heName, heCount, heLack, heAgree, HEB, num, coins, amount, bare, clock, hour, has, open, plan, cost, news, order, orderText, offers, offerText, total, gets, forSale, stock, crowd, guest, priceOf, compare, keysOf, fresh, KEEP, begun, crowded, restart, back, load, sample, last, newer, add, pass, canWork, buy, wrongs, batch, minutes, most, make, send, serve, ask, thank, short, build, offerBuild, printed, nextDay, towards, next, broke, chore, level, learned, sign, spend, earn, solo, tag };
 });
