@@ -22,6 +22,8 @@
     type: { s: 'w', n: 'כותבים מהזיכרון', d: 'מילה שלמה, בלי אותיות מוכנות', plus: 1, hard: 1 },
     cross: { s: 'w', n: 'תשבץ', d: 'מילים שמצטלבות', plus: 1, hard: 1, as: 'type' }
   };
+  // משחק העיר לא בנוי מסבבים, ולכן הוא לא ברשימה שממנה בוחרים מה לתרגל. התשובות שלו נספרות כמו בשאר המשחקים
+  const CITY = { city: { n: 'הרחוב הראשון', hard: 1 } }, gameOf = g => GAMES[g] || CITY[g];
   // plus: משחק שמוסיף תרגול, בלי להוסיף דרישה למה שנחשב נרכש. hard: טעות מקרבת את החזרה הבאה, ולא מבטלת מה שנרכש. as: אותו סוג משימה כמו משחק אחר
   const SKILLS = { r: 'קריאה', w: 'כתיבה', l: 'שמיעה' };
   // ספים של תוכנית הלימוד הבסיסית. נקודת פתיחה, לכיוון לפי נתונים אמיתיים
@@ -105,6 +107,11 @@
     const o = [w], e = (x, ...y) => w.endsWith(x) && w.length > x.length + 1 && y.forEach(z => o.push(w.slice(0, -x.length) + z)); e("'s", ''); e('ies', 'y'); e('es', '', 'e'); e('s', ''); e('ied', 'y'); e('ed', '', 'e'); e('ing', '', 'e'); e('ves', 'f', 'fe'); e('er', '', 'e'); e('est', '', 'e'); e('ier', 'y'); e('iest', 'y'); e('ly', '');
     const d = /^(.*?([b-df-hj-np-tv-z]))\2(ed|ing|er|est)$/.exec(w); if (d) o.push(d[1]); return o;
   };
+  // פירוש לכל מילה בתוך טקסט, גם כשהיא לא בצורת הבסיס. own: פירושים שקודמים למאגר
+  function glossary(base, own = {}) {
+    const bank = new Map(); for (const w of words(base)) if (!bank.has(norm(w.en))) bank.set(norm(w.en), w);
+    return t => { const w = norm(t).replace(/’/g, "'"), b = roots(w).map(r => bank.get(r)).find(Boolean); return Object.hasOwn(own, w) ? { en: w, he: own[w], id: b && wordId(b) } : b ? { en: b.en, he: b.he, id: wordId(b) } : null; };
+  }
   // המילים שבטקסט: words מהמאגר עם הפירוש, ו-miss מילים שחסר להן פירוש
   function textWords(base, list) {
     const bank = new Map(), got = new Map(), miss = new Map(); for (const w of words(base)) if (!w.en.includes(' ') && !bank.has(norm(w.en))) bank.set(norm(w.en), w);
@@ -206,14 +213,14 @@
       (e.x || []).forEach(w => x.conf[w] = (x.conf[w] || 0) + 1);
       const kind = kindOf(e.i);
       if (e.ok) {
-        x.ok++; x.days.add(e.d); x.games.add(GAMES[e.k]?.as || e.k);
+        x.ok++; x.days.add(e.d); x.games.add(gameOf(e.k)?.as || e.k);
         if (x.done) { if (x.doneDay !== e.d) { x.level = Math.min(x.level + 1, T.gaps.length - 1); x.doneDay = e.d; } }
         else if (kind === 'rule' ? x.last20.length >= T.ruleMin && x.days.size > 1 && x.last20.filter(Boolean).length / x.last20.length >= T.ruleOk
           : x.lapsed ? x.days.size >= T.backDays : kind === 'word' || kind === 'sound' ? x.days.size >= T.days && x.games.size >= T.games : x.days.size >= T.softDays) { x.done = x.ever = true; x.doneDay = e.d; x.level = 0; x.lapsed = false; }
       } else {
         x.bad++;
         if (kind === 'rule') { if (x.done && x.last20.filter(Boolean).length / x.last20.length < T.ruleOk) x.done = false; }
-        else if (x.done && GAMES[e.k]?.hard) { x.level = 0; x.doneDay = e.d; }
+        else if (x.done && gameOf(e.k)?.hard) { x.level = 0; x.doneDay = e.d; }
         else if (x.done) { x.done = false; x.lapsed = true; x.days = new Set(); x.games = new Set(); }
       }
     }
@@ -517,5 +524,5 @@
       if (ids.length) out[s] = { of: ids.length, done: ids.filter(i => an.rec[s].get(i)?.done).length, seen: ids.filter(i => an.rec[s].has(i)).length };
     } return out;
   }
-  return { GAMES, SKILLS, T, wordId, words, suggest, typed, parse, index, analyze, pick, pool, open, best, ask, pairs, cards, known, sorts, round, cross, final, talesFor, hard, packProgress, others, mix, uniq, plain, norm, focusOf, examOf, live, cut, forms, blanks, textWords, urge, status, can, near };
+  return { GAMES, gameOf, SKILLS, T, wordId, words, suggest, typed, parse, index, analyze, pick, pool, open, best, ask, pairs, cards, known, sorts, round, cross, final, talesFor, hard, packProgress, others, mix, uniq, plain, norm, focusOf, examOf, live, cut, forms, blanks, textWords, glossary, urge, status, can, near };
 });

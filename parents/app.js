@@ -90,7 +90,7 @@ function home() {
   const ws = Learn.uniq([...'rlw'].flatMap(s => [...me.an.rec[s].values()]).filter(x => x.ok && x.id[0] === 'w' && me.ix.items.has(x.id)).sort((a, b) => b.at - a.at), x => x.id);
   scrollTo(0, 0); app.innerHTML = `<main class="scene kid">${land}<div class="wrap"><div class="top"><span class="av">${faceOf(k)}</span><h1>שלום, ${esc(k.name)}</h1><button class="pill ${me.sound ? '' : 'off'}" data-a="sound" aria-pressed="${me.sound}">${me.sound ? 'הקול פועל' : 'משחקים בשקט'}</button><button class="pill" data-a="out">החלפת משתמש</button></div>
 ${open.length < 9 ? `<div class="tiles n${Math.min(open.length - 1, 4)}">${boss}${hero ? tile(hero, 1) : ''}${open.filter(g => g !== hero).map(g => tile(g)).join('')}</div>`
-    : `<div class="tiles n1">${boss}${tile(hero, 1)}</div>${Object.entries({ r: 'קוראים', l: 'מקשיבים', w: 'כותבים' }).map(([s, n]) => [n, open.filter(g => g !== hero && GAMES[g].s === s)]).filter(x => x[1].length).map(([n, l]) => `<h2 class="kind">${n}</h2><div class="tiles small">${l.map(g => tile(g)).join('')}</div>`).join('')}`}${later.length ? `<p class="soon">עוד ייפתחו בהמשך הדרך: ${later.join(', ')}</p>` : ''}
+    : `<div class="tiles n1">${boss}${tile(hero, 1)}</div>${Object.entries({ r: 'קוראים', l: 'מקשיבים', w: 'כותבים' }).map(([s, n]) => [n, open.filter(g => g !== hero && GAMES[g].s === s)]).filter(x => x[1].length).map(([n, l]) => `<h2 class="kind">${n}</h2><div class="tiles small">${l.map(g => tile(g)).join('')}</div>`).join('')}`}${typeof CityGame !== 'undefined' && k.skills.r ? CityGame.tile() : ''}${later.length ? `<p class="soon">עוד ייפתחו בהמשך הדרך: ${later.join(', ')}</p>` : ''}
 <section class="shelf"><h2>המילים שלי${ws.length ? `, ${ws.length} עד עכשיו` : ''}</h2>${ws.length ? `<ul>${ws.slice(0, 24).map(x => { const i = me.ix.items.get(x.id); return `<li><button data-a="word" data-v="${esc(i.id)}">${itemPic(i) || `<span class="txtw">${esc(i.he)}</span>`}<b class="en">${esc(i.en)}</b></button></li>`; }).join('')}</ul>` : '<p>כל מילה שמצליחים בה תופיע כאן</p>'}</section></div></main>`; 
 }
 
@@ -580,6 +580,7 @@ const act = {
   async dorep() { let o; try { o = repOpt(); } catch (e) { return $('#err').textContent = e.message; } if (await call('saveReport', o)) { dlg.close(); toast(api.web ? 'הדוח ירד למכשיר' : 'הדוח נשמר ונפתח'); } },
   async copyrep() { let o; try { o = repOpt(); } catch (e) { return $('#err').textContent = e.message; } await call('copyReport', o); dlg.close(); toast('הנתונים הועתקו, ואפשר להדביק אותם בכלי'); }
 };
+if (typeof CityGame !== 'undefined') Object.assign(act, CityGame.acts); // משחק העיר לא נמצא בדף ההורים
 const change = {
   skill: (v, b) => edit(P.cur, { skill: v, on: b.checked }), assign: (v, b) => edit(b.dataset.k, { pack: v, assigned: b.checked }), folder: async (v, b) => { await call('editItem', v, { folder: b.value }); await parent(1); toast('נשמר'); },
   async haspw(v, b) { const id = P.cur; if (!b.checked) return edit(id, { code: null }); b.checked = false; await edit(id, { code: await twice('סיסמה לילד') }); toast('הסיסמה נשמרה'); }
