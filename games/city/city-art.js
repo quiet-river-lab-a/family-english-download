@@ -12,7 +12,7 @@ const CityArt = (() => {
   // הקבצים ב-art/ וב-pics.js נוצרים בכלים שב-tools/city. חפץ שאין לו ציור לא מופיע, וציור שעוד לא נטען מופיע כשהוא מגיע.
   const art = {}, waits = new Set(); let loaded = 0;
   const get1 = n => { if (!art[n] && (n === 'ground' || CITY_PICS[n])) { const i = new Image(); art[n] = { i, ok: false }; i.onload = () => { art[n].ok = true; loaded++; waits.forEach(f => f()); }; i.src = `art/${n}.webp`; } return art[n]; };
-  const load = () => { for (const n of ['ground', ...Object.keys(CITY_PICS)]) if (!n.startsWith('scene')) get1(n); };
+  const load = () => { for (const n of ['ground', ...Object.keys(CITY_PICS)]) if (!/^(scene|market|stall-|child|stage|bell)/.test(n)) get1(n); };
   const has = n => art[n]?.ok && CITY_PICS[n];
   // מניח ציור כך שהנקודה ax, ay שבו (בין אפס לאחת) יושבת ב-x, y
   const put = (c, n, x, y, w, ax = .5, ay = 1) => { const P = has(n); if (P) c.drawImage(art[n].i, x - w * ax, y - w * P[1] / P[0] * ay, w, w * P[1] / P[0]); return P; };
@@ -38,7 +38,7 @@ const CityArt = (() => {
   const SIGNS = { bakery: 'BAKERY', grocery: 'GROCERY', carpentry: 'CARPENTER', press: 'PRINTER' }, PLOT = { bakery: 0, grocery: 1, carpentry: 2, houses: 3, press: 4 }, at = b => iso(5.05 + PLOT[b] * 6, 4.65); // הפינה הקרובה של כל מבנה
   const up = (p, z) => [p[0], p[1] - z];
   // הנקודות שאפשר ללחוץ עליהן, במידות הציור
-  const SPOTS = { bakery: up(at('bakery'), 170), grocery: up(at('grocery'), 170), carpentry: up(at('carpentry'), 170), houses: up(at('houses'), 170), press: up(at('press'), 170), meeting: up(at('press'), 170), stall: up(STALL, 192), market: iso(16.7, 10.4, 60), light: up(LIGHT, 200), orders: iso(3, 6.5, 84) };
+  const SPOTS = { bakery: up(at('bakery'), 170), grocery: up(at('grocery'), 170), carpentry: up(at('carpentry'), 170), houses: up(at('houses'), 170), press: up(at('press'), 170), meeting: up(at('press'), 170), stall: up(STALL, 192), market: iso(16.7, 10.4, 60), light: up(LIGHT, 200), square: iso(33.4, 7.6, 40), orders: iso(3, 6.5, 84) };
 
   function base(st, night, sky, k) { // כל מה שלא זז, k פיקסלים לכל יחידת ציור
     const cv = Object.assign(document.createElement('canvas'), { width: Math.round(W * k), height: Math.round(H * k) }), c = cv.getContext('2d', { alpha: false }); c.scale(k, k); c.imageSmoothingQuality = 'high';
@@ -67,7 +67,7 @@ const CityArt = (() => {
     const [k, off] = pose(w.n, w.gone), p = P(w.u); return { k, x: p[0] + (b[0] - a[0]) / long * off * .5, y: p[1] + (b[1] - a[1]) / long * off * .5, key: w.u + lane(w.east, w.u, st) };
   }
   // גברת גולד מצוירת עם הבן שלה. בתמונה קטנה רואים רק אותה
-  const CLOSE = { gold: [0, .63] };
+  const CLOSE = { gold: [0, .63], toby: [.06, .5] };
   function portrait(cv, name, t = 0) {
     const who = whoIs(name), k = Math.min(3, Math.max(2, devicePixelRatio || 1)), w = cv.clientWidth || 150, h = cv.clientHeight || 170, P = has(who); if (cv.width !== w * k) { cv.width = w * k; cv.height = h * k; } const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, w, h);
     if (!P) { get1(who)?.i.addEventListener('load', () => cv.isConnected && portrait(cv, name, t), { once: true }); return; }
@@ -93,12 +93,12 @@ const CityArt = (() => {
     }
     // תווית יושבת על המקום שלה. מקום שמחוץ לתמונה, או מאחורי לוח, מופיע כתווית קטנה בשוליים עם חץ לכיוון שלו
     function pins() {
-      const box = q => document.querySelector(q)?.getBoundingClientRect(), top = box('#cnow:not([hidden])'), goal = box('#cgoal:not([hidden])'), roof = Math.max(box('.chud')?.bottom || 0, 60), used = [];
+      const box = q => document.querySelector(q)?.getBoundingClientRect(), top = box('#cnow:not([hidden])'), goal = box('#cgoal:not([hidden])'), knobs = box('.czoom'), roof = Math.max(box('.chud')?.bottom || 0, 60), used = [];
       const hit = (x, y, W2, H2, r) => r && x + W2 > r.left - 4 && x - W2 < r.right + 4 && y > r.top - 4 && y - H2 < r.bottom + 4;
       el.querySelectorAll('[data-spot]').forEach(b => {
         const p = SPOTS[b.dataset.spot], X = w / 2 + (p[0] - cam.x) * cam.z, Y = h / 2 + (p[1] - cam.y) * cam.z, far = X < 10 || X > w - 10 || Y < roof + 10 || Y > h + 10; b.classList.toggle('far', far);
         const half = b.offsetWidth / 2 + 8, tall = b.offsetHeight + 12; let x = Math.max(half, Math.min(w - half, X)), y = Math.max(roof + tall, Math.min(h - 14, Y));
-        for (const r of [top, goal]) if (hit(x, y, half, tall, r)) y = r.bottom + tall + 6; if (far) for (const r of used) if (hit(x, y, half, tall, r)) y = r.bottom + tall + 6; used.push({ left: x - half, right: x + half, top: y - tall, bottom: y }); b.classList.toggle('far', far || Math.hypot(x - X, y - Y) > 70); b.style.setProperty('--turn', Math.atan2(Y - y + tall / 2, X - x) + 'rad'); b.style.left = x + 'px'; b.style.top = y + 'px';
+        for (const r of [top, goal]) if (hit(x, y, half, tall, r)) y = r.bottom + tall + 6; if (far) for (const r of used) if (hit(x, y, half, tall, r)) y = r.bottom + tall + 6; if (knobs?.width && hit(x, y, half, tall, knobs)) x = knobs.left > w / 2 ? knobs.left - half - 6 : knobs.right + half + 6; used.push({ left: x - half, right: x + half, top: y - tall, bottom: y }); b.classList.toggle('far', far || Math.hypot(x - X, y - Y) > 70); b.style.setProperty('--turn', Math.atan2(Y - y + tall / 2, X - x) + 'rad'); b.style.left = x + 'px'; b.style.top = y + 'px';
       });
     }
     function fit() { const nw = el.clientWidth, nh = el.clientHeight; if (nw !== w || nh !== h || !cam) { w = nw; h = nh; d = Math.min(2, devicePixelRatio || 1); low = Math.max(w / 1290, h / 800); user = clamp(user ? { ...user } : { x: HOME[0], y: HOME[1], z: low * HOME[2] }); cam = goal(); for (const z of [back, front]) { z.width = Math.round(w * d); z.height = Math.round(h * d); } key = ''; settled = 1; } pins(); }
@@ -110,7 +110,7 @@ const CityArt = (() => {
       const z = back.getContext('2d', { alpha: false }), q = cv.width / W, sw = w / cam.z, sh = h / cam.z; z.imageSmoothingQuality = 'high'; z.drawImage(cv, (cam.x - sw / 2) * q, (cam.y - sh / 2) * q, sw * q, sh * q, 0, 0, back.width, back.height);
     }
     function frame(now) {
-      if (dead) return; raf = requestAnimationFrame(frame); if (!el.isConnected) return stop(); const gap = eco ? 80 : settled ? 32 : 15; if (now - last < gap - 4) return; const dt = Math.min(.12, (now - last) / 1000 || 0); if (last && !document.hidden && settled) { slow = slow * .95 + (now - last > gap + 26 ? 1 : 0) * .05; if (slow > .6 && now - prev > 4000) eco = true; } prev ||= now; last = now; draw(now / 1000, dt);
+      if (dead) return; raf = requestAnimationFrame(frame); if (!el.isConnected) return stop(); if (get().off) { last = now; return; } const gap = eco ? 80 : settled ? 32 : 15; if (now - last < gap - 4) return; const dt = Math.min(.12, (now - last) / 1000 || 0); if (last && !document.hidden && settled) { slow = slow * .95 + (now - last > gap + 26 ? 1 : 0) * .05; if (slow > .6 && now - prev > 4000) eco = true; } prev ||= now; last = now; draw(now / 1000, dt);
     }
     function draw(t, dt) {
       const s = get(); travel(dt); paint(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, front.width, front.height); const q = d * cam.z; c.setTransform(q, 0, 0, q, d * w / 2 - cam.x * q, d * h / 2 - cam.y * q); const items = [];
