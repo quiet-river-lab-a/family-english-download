@@ -8,7 +8,7 @@ const Big = (() => {
   const tell = (on, v) => now?.port?.postMessage({ on, v });
 
   /* ---- מה שהמשחק מקבל ---- */
-  const stage = () => Object.fromEntries([...'rlw'].map(s => [s, me.an.stage[s].n])), learner = () => ({ key: now.g.key, skills: { r: !!me.kid.skills.r, l: !!me.kid.skills.l, w: !!me.kid.skills.w }, stage: stage(), speed: Voices.speed(mine().s).rate });
+  const stage = () => Object.fromEntries([...'rlw'].map(s => [s, me.an.stage[s].n])), learner = () => ({ key: now.g.key, skills: { r: !!me.kid.skills.r, l: !!me.kid.skills.l, w: !!me.kid.skills.w }, stage: stage(), level: Learn.level(me.an, me.kid), speed: Voices.speed(mine().s).rate });
   const main = () => [...'rlw'].find(s => me.kid.skills[s]) || 'r', state = id => Learn.stateOf(me.cx, main(), id);
   function item(it) {
     const at = Learn.live(me.kid).filter(p => me.ix.sources[p]?.items.includes(it.id)), k = me.kid.packs, exam = at.find(p => k[p].focus && k[p].exam), focus = at.find(p => k[p].focus), src = exam || focus || at[0] || 'base';

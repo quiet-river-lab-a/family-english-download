@@ -84,7 +84,7 @@ async function enter(id, code) {
 const keepSound = () => { try { localStorage['sound-' + me.kid.id] = me.sound ? '1' : '0'; } catch { /* נשמר רק עד היציאה */ } };
 // ההורה שינה משהו ממכשיר אחר בזמן שהילד בפנים. נטען במסך הבית, לא באמצע משחק
 function renew() { stale = 0; const m = me; call('mine').then(r => { if (me !== m || G) return stale = 1; Object.assign(me, r, { ix: Learn.index(BASE, r.packs) }); home(); }).catch(() => {}); }
-function think() { me.an = Learn.analyze(me.log, me.ix); me.cx = { ix: me.ix, an: me.an, kid: me.kid, today: today(), sound: me.sound, usedEx: me.cx?.usedEx, bins: me.cx?.bins }; }
+function think() { me.an = Learn.analyze(me.log, me.ix, me.trial ? { fix: me.trial } : {}); me.lv = me.trial ? { all: 0, by: {} } : Learn.level(me.an, me.kid); me.cx = { ix: me.ix, an: me.an, kid: me.kid, today: today(), sound: me.sound, usedEx: me.cx?.usedEx, bins: me.cx?.bins }; if (G?.up) me.cx = Learn.reachUp(me.cx, G.g); }
 
 /* ---------- בחירת קול וקצב ---------- */
 const voicePick = c => `<div class="voices">${Voices.LIST.map(v => `<button data-a="vset" data-v="${v.id}" aria-pressed="${v.id === c.v}">${pic(v.fig)}<b>${v.name}</b><small>${v.about}</small></button>`).join('')}</div>
@@ -116,14 +116,22 @@ function voiceNote() { // כמה כבר ירד מהקול שנבחר
 }
 
 /* ---------- בית הילד ---------- */
+const VIEWS = [['', 'כל המשחקים'], ['fit', 'רק מה שמתאים לי'], ['noeasy', 'בלי הקלים'], ['nohard', 'בלי הקשים']];
+function viewNow(v) { const k = 'view-' + me.kid.id; try { if (v !== undefined) localStorage[k] = v; return localStorage[k] || ''; } catch { return me.view = v ?? me.view ?? ''; } }
 function home() {
-  flush(); hush(); clearInterval(G?.tick); G = null; if (stale) renew(); think(); if (me.trial) return trialHome(); const k = me.kid, open = Learn.open(me.cx), hero = Learn.best(me.cx, open, me.log);
-  const tile = (g, big) => { const x = GAMES[g]; return `<button class="tile ${big ? 'hero' : ''} ${DARK[g] ? 'dark' : ''}" style="--c:${COLORS[g]}" data-a="game" data-v="${g}">${big ? `<div><span>בשבילך עכשיו</span><b>${x.n}</b><span>${x.d}</span><i class="go" style="font-style:normal">מתחילים</i></div>` : `<b>${x.n}</b><span>${x.d}</span>`}<span class="art" style="padding-inline:0">${sceneSvg(g)}</span></button>`; };
+  flush(); hush(); clearInterval(G?.tick); G = null; if (stale) renew(); think(); if (me.trial) return trialHome(); const k = me.kid, mineBig = (me.games || []).filter(Big.fits), seen = new Set(Learn.visible(me.cx, [...Object.keys(GAMES).filter(g => k.skills[GAMES[g].s] && (GAMES[g].s !== 'l' || me.sound)), ...mineBig.map(c => c.id)]).games), shown = Object.keys(GAMES).filter(g => seen.has(g)), open = Learn.open(me.cx).filter(g => seen.has(g)), hero = open.length ? Learn.best(me.cx, open, me.log) : '';
+  // הילד רואה את כל מה שההורה בחר להציג, ובלי בחירה את הכול, ומסומן מה מתאים לדרגה שלו, מה מתחתיה ומה מעליה. fit ב-learn.js קובע
+  const fitOf = g => Learn.fit(me.cx, g), bigs = mineBig.filter(c => seen.has(c.id)), by = f => shown.filter(g => fitOf(g) === f && (f !== 'now' || g !== hero)), bigBy = f => bigs.filter(c => fitOf(c.id) === f);
+  const lift = new Set(Learn.weak(me.cx).slice(0, 2).map(x => by('now').find(g => GAMES[g].s === x.s && Learn.partOf(g) === x.kind)).filter(Boolean)); // משחק שמחזק נקודת תורפה, ולכן מעלה את הדרגה הכי מהר
+  const TAG = { easy: 'קליל בשבילך', hard: 'מעל הדרגה שלך' }, kinds = new Set([...seen].map(fitOf)), VW = VIEWS.filter(([v]) => !v || kinds.size > 1 && (v === 'fit' ? kinds.has('now') : kinds.has(v === 'noeasy' ? 'easy' : 'hard'))), was = viewNow(), view = VW.some(x => x[0] === was) ? was : '', hides = { fit: ['easy', 'hard'], noeasy: ['easy'], nohard: ['hard'] }[view] || [];
+  const tile = (g, big, f) => { const x = GAMES[g], tag = TAG[f] || (lift.has(g) ? 'כאן עולים דרגה מהר' : ''); return `<button class="tile ${big ? 'hero' : ''} ${DARK[g] ? 'dark' : ''} ${f || ''}" style="--c:${COLORS[g]}" data-a="game" data-v="${g}">${big ? `<div><span>בשבילך עכשיו</span><b>${x.n}</b><span>${x.d}</span><i class="go" style="font-style:normal">מתחילים</i></div>` : `<b>${x.n}</b><span>${x.d}</span>`}<span class="art" style="padding-inline:0">${sceneSvg(g)}</span>${tag ? `<em class="tag ${f || 'up'}">${tag}</em>` : ''}</button>`; };
+  const part = (f, n) => { const l = by(f), b = bigBy(f); return hides.includes(f) || !l.length && !b.length ? '' : `<h2 class="kind">${n}</h2>${l.length ? `<div class="tiles small">${l.map(g => tile(g, 0, f)).join('')}</div>` : ''}${b.map(Big.tile).join('')}`; }, now = by('now');
   const boss = [...'rlw'].filter(s => k.skills[s] && me.an.stage[s].ready && (s !== 'l' || me.sound)).map(s => `<button class="tile boss" data-a="boss" data-v="${s}">${pic('trophy')}<div><b>האתגר הגדול ב${SKILLS[s]}</b><span>${me.ix.stages[me.an.stage[s].n - 1].exam[s] ? 'טקסט חדש ועשר שאלות' : 'עשר שאלות'}, ומי שמצליח עובר לשלב הבא</span></div></button>`).join('');
   const ws = Learn.uniq([...'rlw'].flatMap(s => [...me.an.rec[s].values()]).filter(x => x.ok && x.id[0] === 'w' && me.ix.items.has(x.id)).sort((a, b) => b.at - a.at), x => x.id);
-  scrollTo(0, 0); app.innerHTML = `<main class="scene kid">${land}<div class="wrap"><div class="top"><span class="av">${faceOf(k)}</span><h1>שלום, ${esc(k.name)}</h1>${api.web ? '<button class="pill" id="saved" data-a="websync" role="status"></button>' : ''}<button class="pill ${me.sound ? '' : 'off'}" data-a="sound" aria-pressed="${me.sound}">${me.sound ? 'הקול פועל' : 'משחקים בשקט'}</button>${me.sound && api.myVoice ? `<button class="pill mine" data-a="voices">${pic(Voices.voice(mine().v).fig)}הקול שלי</button>` : ''}<button class="pill" data-a="out">החלפת משתמש</button></div>
-${open.length < 9 ? `<div class="tiles n${Math.min(open.length - 1, 4)}">${boss}${hero ? tile(hero, 1) : ''}${open.filter(g => g !== hero).map(g => tile(g)).join('')}</div>`
-    : `<div class="tiles n1">${boss}${tile(hero, 1)}</div>${Object.entries({ r: 'קוראים', l: 'מקשיבים', w: 'כותבים' }).map(([s, n]) => [n, open.filter(g => g !== hero && GAMES[g].s === s)]).filter(x => x[1].length).map(([n, l]) => `<h2 class="kind">${n}</h2><div class="tiles small">${l.map(g => tile(g)).join('')}</div>`).join('')}`}${(me.games || []).filter(Big.fits).map(Big.tile).join('')}
+  scrollTo(0, 0); app.innerHTML = `<main class="scene kid">${land}<div class="wrap"><div class="top"><span class="av">${faceOf(k)}</span><h1>שלום, ${esc(k.name)}</h1>${me.lv.all ? `<button class="pill rank" data-a="ladder">${pic('rocket')}דרגה ${me.lv.all}</button>` : ''}${api.web ? '<button class="pill" id="saved" data-a="websync" role="status"></button>' : ''}<button class="pill ${me.sound ? '' : 'off'}" data-a="sound" aria-pressed="${me.sound}">${me.sound ? 'הקול פועל' : 'משחקים בשקט'}</button>${me.sound && api.myVoice ? `<button class="pill mine" data-a="voices">${pic(Voices.voice(mine().v).fig)}הקול שלי</button>` : ''}<button class="pill" data-a="out">החלפת משתמש</button></div>
+<div class="tiles n1">${boss}${hero ? tile(hero, 1) : ''}</div>
+${VW.length > 1 ? `<div class="show" role="group" aria-label="אילו משחקים להראות">${VW.map(([v, n]) => `<button data-a="view" data-v="${v}" aria-pressed="${v === view}">${n}</button>`).join('')}</div>` : ''}
+${now.length < 6 ? (now.length ? `<div class="tiles small">${now.map(g => tile(g)).join('')}</div>` : '') : Object.entries({ r: 'קוראים', l: 'מקשיבים', w: 'כותבים' }).map(([s, n]) => [n, now.filter(g => GAMES[g].s === s)]).filter(x => x[1].length).map(([n, l]) => `<h2 class="kind">${n}</h2><div class="tiles small">${l.map(g => tile(g)).join('')}</div>`).join('')}${bigBy('now').map(Big.tile).join('')}${part('hard', 'מעל הדרגה שלך')}${part('easy', 'קלילים, בשביל הכיף')}
 <section class="shelf"><h2>האוסף שלי${ws.length ? `, ${ws.length} עד עכשיו` : ''}</h2>${ws.length ? `<ul>${ws.slice(0, 24).map(x => { const i = me.ix.items.get(x.id); return `<li><button data-a="word" data-v="${esc(i.id)}">${itemPic(i) || `<span class="txtw">${esc(i.he)}</span>`}<b class="en">${esc(i.en)}</b></button></li>`; }).join('')}</ul>` : '<p>כל מילה שתופסים במשחק נכנסת לכאן</p>'}</section></div></main>`; if (api.web) webState();
 }
 
@@ -131,24 +139,24 @@ ${open.length < 9 ? `<div class="tiles n${Math.min(open.length - 1, 4)}">${boss}
 const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const srcOf = id => { const p = Learn.live(me.kid).filter(s => me.ix.sources[s]?.items.includes(id)); return p.find(s => me.kid.packs[s].focus) || p[0] || 'base'; };
 function write(q, ok, x, help) {
-  const src = q.src || srcOf(q.id), e = { r: G.r, k: q.g, g: G.g, s: q.s, i: q.id, src, st: src === 'base' || q.fin ? q.it?.stage : undefined, f: q.fin, ok, q: q.gap ? Learn.plain(q.gap.replace(/\[[^\]]+\]/, '____')) : q.askHe ? q.ask : q.en, a: q.ans, x, h: help, ms: Date.now() - G.t0 };
+  const src = q.src || srcOf(q.id), e = { r: G.r, k: q.g, g: G.g, s: q.s, i: q.id, src, st: src === 'base' || q.fin ? q.it?.stage : undefined, f: q.fin, hd: q.fin ? undefined : q.hd, ok, q: q.gap ? Learn.plain(q.gap.replace(/\[[^\]]+\]/, '____')) : q.askHe ? q.ask : q.en, a: q.ans, x, h: help, ms: Date.now() - G.t0 };
   me.log.push({ ...e, d: today(), t: new Date().toISOString() });
-  call('answer', e).catch(z => toast(z.message)); if (ok) G.good++; G.total++; const was = me.an; think(); if (!was.rec[q.s].get(q.id)?.done && me.an.rec[q.s].get(q.id)?.done) G.won.push(q.it);
+  call('answer', e).catch(z => toast(z.message)); if (ok) G.good++; G.total++; const was = me.an; const r0 = me.lv.all; think(); if (me.lv.all > r0) G.rise = me.lv.all; if (!was.rec[q.s].get(q.id)?.done && me.an.rec[q.s].get(q.id)?.done) G.won.push(q.it);
 }
 const note = (k, i) => { const e = { r: G.r, k, g: G.g, i }; me.log.push({ ...e, d: today(), t: new Date().toISOString() }); call('answer', e).catch(z => toast(z.message)); think(); };
 // יציאה באמצע שאלה שכבר טעו בה: הטעות נרשמת ולא נעלמת
 function flush() { if (G?.q && !G.done && G.x?.length && G.g !== 'pairs') { G.done = 1; write(G.q, false, G.x, G.help); } }
 function start(g) {
-  hush(); clearInterval(G?.tick); think(); G = { g, r: rid(), i: 0, good: 0, total: 0, won: [], met: new Set() };
+  hush(); clearInterval(G?.tick); think(); G = { g, r: rid(), i: 0, good: 0, total: 0, won: [], met: new Set(), seen: new Set(), r0: me.lv.all, up: !me.trial && !Learn.open(me.cx).includes(g) }; if (G.up) me.cx = Learn.reachUp(me.cx, g); // משחק שמעל הדרגה נפתח בשלב הראשון שלו
   if (g === 'pairs') return pairs(); if (g === 'race') return race(); if (g === 'mem') return mem(); if (g === 'cross') return crossword();
   if (g === 'sort') { const z = Learn.sorts(me.cx); if (!z) return home(); me.cx.bins = z.bins; G.bins = Object.fromEntries(z.bins.map(b => [b.id, []])); G.items = z.items; return next(); }
   if (g === 'story' || g === 'tale') return story(Learn.talesFor(me.cx, g)[0]);
   G.items = Learn.round(me.cx, g); if (!G.items.length) return home(); next();
 }
-function boss(s) { hush(); think(); G = { g: 'boss', s, r: rid(), i: 0, good: 0, total: 0, won: [], met: new Set(), fixed: Learn.final(me.cx, s) }; const t = G.fixed[0]?.tale; if (!t) return next(); G.tale = t; G.src = t.src; read(t, s === 'r'); }
+function boss(s) { hush(); think(); G = { g: 'boss', s, r: rid(), i: 0, good: 0, total: 0, won: [], met: new Set(), r0: me.lv.all, fixed: Learn.final(me.cx, s) }; const t = G.fixed[0]?.tale; if (!t) return next(); G.tale = t; G.src = t.src; read(t, s === 'r'); }
 const count = () => (G.items || G.fixed).length;
 function shell(b, bar) {
-  scrollTo(0, 0); app.innerHTML = `<main class="scene play">${land}<div class="top wrap"><button class="pill" data-a="home">יציאה</button>${bar || `<div class="dots" role="img" aria-label="התקדמות במשחק">${Array.from({ length: Math.min(30, G.items || G.fixed ? count() : 0) }, (_, i) => `<i class="${i < G.i ? 'on' : ''}"></i>`).join('')}</div>`}<span class="av" style="width:48px;height:48px">${faceOf(me.kid)}</span></div><section class="board">${b}</section></main>`;
+  scrollTo(0, 0); app.innerHTML = `<main class="scene play">${land}<div class="top wrap"><button class="pill" data-a="home">יציאה</button>${bar || `<div class="dots" role="img" aria-label="התקדמות במשחק">${Array.from({ length: Math.min(30, G.items || G.fixed ? count() : 0) }, (_, i) => `<i class="${i < G.i ? 'on' : ''}"></i>`).join('')}</div>`}<span class="av" style="width:48px;height:48px">${faceOf(me.kid)}</span></div>${G.g === 'rank' ? `<div class="climb">${towerStrip()}<section class="board">${b}</section></div>` : `<section class="board">${b}</section>`}</main>`;
 }
 const say = '<p class="say" role="status"></p>';
 function next() {
@@ -156,12 +164,15 @@ function next() {
   if (G.i >= count()) return end(); let q;
   if (G.fixed) q = G.fixed[G.i];
   else {
-    const it = G.items[G.i], s = GAMES[G.g].s, st = me.an.stage, x = me.an.rec[s].get(it.id), seen = 'rwl'.split('').some(z => me.an.rec[z].has(it.id));
-    const probing = srcOf(it.id) === 'base' && me.an.probe(s, it.stage) === 'open';
-    if (it.kind !== 'sent' && it.kind !== 'quest' && !G.met.has(it.id) && !['sort', 'type', 'fix'].includes(G.g) && (!seen && !me.an.met.has(it.id) && !probing || x && !x.done && x.bad >= 3 && !x.lastOk || it.kind === 'rule' && !me.an.met.has(it.id))) return meet(it);
+    hunt(); const it = G.items[G.i], s = GAMES[G.g].s, st = me.an.stage, x = me.an.rec[s].get(it.id), seen = 'rwl'.split('').some(z => me.an.rec[z].has(it.id));
+    const probing = srcOf(it.id) === 'base' && me.an.probe(s, it.stage) === 'open', sure = (me.an.lv[s]?.place || 0) > 2; // מי שכבר יודע הרבה נשאל קודם, ורואה את המילה רק אם לא ידע אותה
+    if (G.hunt !== it.id && it.kind !== 'sent' && it.kind !== 'quest' && !G.met.has(it.id) && !['sort', 'type', 'fix'].includes(G.g) && (!seen && !me.an.met.has(it.id) && !probing && !sure || x && !x.done && x.bad >= (sure && !me.an.met.has(it.id) ? 1 : 3) && !x.lastOk || it.kind === 'rule' && !me.an.met.has(it.id))) return meet(it);
     q = it.tale ? it : Learn.ask(me.cx, it, G.g);
   }
   show(q); const n = (G.fixed || G.items)[G.i + 1]; if (n && G.fixed) { if (!n.tale) warm(n); } else if (n && me.sound && (n.kind === 'word')) loud(n.en, n.aud);
+}
+function hunt() { // כשעוד לא ברור מה הילד יודע, השאלה הבאה נבחרת לפי מה שענה עד עכשיו
+  if (G.at === G.i) return; G.at = G.i; const z = Learn.seek(me.cx, G.g, G.seen); if (z) { G.items[G.i] = z; G.hunt = z.id; }
 }
 function meet(it) { // היכרות עם פריט חדש, או מבט נוסף על פריט שלא מצליח
   G.met.add(it.id); note('meet', it.id); G.q = null;
@@ -180,24 +191,28 @@ function show(q) {
   const cap = q.he2 && !(q.type === 'choice' && q.opts[0].he) ? `<p class="cap">${esc(q.he2)}</p>` : '', P1 = itemPic(q); if (P1) h += `<div class="pic">${P1}</div>`;
   if (q.audio) h += `<button class="ear" data-a="ear" aria-label="להשמיע שוב">${spk}</button><button class="sub again" data-a="slowly">שוב, לאט</button><p id="txt"></p>`;
   if (q.big) h += `<div class="bigen">${esc(q.big)}</div>`; if (q.bigHe) h += `<div class="bigen" style="direction:rtl;font-size:52px">${esc(q.bigHe)}</div>`;
-  if (q.line) h += `<p class="gapline">${esc(q.line)}</p>`;
+  if (q.line) h += `<p class="gapline" id="line">${esc(q.line)}</p>${q.flash ? '<button class="sub" id="peek" data-a="flash" hidden>להציץ שוב</button>' : ''}`;
   if (q.type === 'spot') h += `<div class="spot">${q.toks.map((k, i) => `<button data-a="spot" data-v="${i}">${esc(k.v)}</button>`).join('')}</div>${cap}<div id="fixes"></div>`;
-  if (q.type === 'type') h += `${cap}<div class="slots abc">${q.tokens.map(() => '<i></i>').join('')}</div>${keys}`;
+  if (q.type === 'type') h += `${cap}<div class="slots abc ${q.tokens.length > 9 ? 'long' : ''}">${q.tokens.map((c, i) => q.given?.includes(i) ? `<i class="f">${esc(c)}</i>` : '<i></i>').join('')}</div>${keys}`;
   if (q.gap) h += `<p class="gapline">${gapFill(q.gap)}</p>`; if (q.gapWord !== undefined) h += `<p class="gapline w">${esc(q.gapWord).replace('\u0000', '<i id="hole">&nbsp;</i>')}</p>`;
   if (q.ask) h += `<p class="q" ${heb(q.ask)}>${esc(q.ask)}</p>${q.askHe ? '<p id="help"><button class="sub" data-a="help" style="margin-top:8px">עזרה בעברית</button></p>' : ''}`;
-  if (!['spot', 'type'].includes(q.type)) h += cap;
-  if (q.type === 'choice') h += `<div class="opts ${q.wide ? 'wide' : ''} ${q.bins ? 'bins' : ''} ${q.sky ? 'sky' : ''}">${q.opts.map((o, i) => `<button class="opt ${o.he && !o.en ? 'he' : ''}" data-a="pick" data-v="${i}">${itemPic(o)}${o.en ? `<span ${heb(o.en)}>${esc(o.en)}</span>` : ''}${o.he ? `<small>${esc(o.he)}</small>` : ''}${q.bins ? `<span class="in">${G.bins[o.v].map(w => `<b>${esc(w)}</b>`).join('')}</span>` : ''}</button>`).join('')}</div>`;
+  if (!['spot', 'type'].includes(q.type)) h += cap; if (q.lift) h += '<p id="help"><button class="sub" data-a="lift">עזרה בעברית</button></p>';
+  if (q.type === 'choice') h += `<div class="opts ${q.wide ? 'wide' : ''} ${q.bins ? 'bins' : ''} ${q.sky ? 'sky' : ''} ${q.quick ? 'fast' : ''} ${q.opts.length > 4 && !q.wide && !q.sky && !q.bins ? 'many' : ''}">${q.opts.map((o, i) => `<button class="opt ${o.he && !o.en ? 'he' : ''}" data-a="pick" data-v="${i}">${itemPic(o)}${o.en ? `<span ${heb(o.en)}>${esc(o.en)}</span>` : ''}${o.he ? `<small>${esc(o.he)}</small>` : ''}${q.bins ? `<span class="in">${G.bins[o.v].map(w => `<b>${esc(w)}</b>`).join('')}</span>` : ''}</button>`).join('')}</div>`;
   if (q.type === 'build') h += `<div class="slots">${q.tokens.map(() => '<i></i>').join('')}</div><div class="chips">${q.chips.map(t => `<button class="${q.sep ? 't' : ''}" data-a="tok" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
   if (q.type === 'order') h += `<div class="list">${Learn.mix(q.tokens.map((t, i) => [t, i])).map(([t, i]) => `<button class="opt" data-a="ord" data-v="${i}">${esc(t)}</button>`).join('')}</div>`;
   h += say; if (q.rule) h += '<button class="sub" data-a="rule">תזכורת לכלל</button>'; if (examEar(q)) h += '<p id="txt"></p><button class="sub" data-a="tell">לשמוע שוב</button>'; else if (G.tale && (!G.fixed || q.tale)) h += `<p class="tale" id="back" hidden></p><button class="sub" data-a="back">${G.fixed ? 'לחזור לטקסט' : 'להציץ בסיפור'}</button>`;
   if (!q.audio && q.audioHint && me.sound && me.kid.skills.l) h += '<button class="sub" data-a="hint">לשמוע את המילה</button>';
-  shell(h, G.bar?.()); if (q.audio) ear();
+  shell(h, G.bar?.()); if (q.audio) ear(q.quick ? Voices.speed(mine().s).rate * 1.15 : undefined); if (q.flash) flash();
+}
+function flash() { // המשפט נראה לזמן קצר, ואז נעלם. אפשר להציץ שוב
+  const q = G.q, e = $('#line'), b = $('#peek'); if (!e) return; e.classList.remove('gone'); b.hidden = true; clearTimeout(G.blink); G.blink = setTimeout(() => { if (G?.q === q && !G.done) { e.classList.add('gone'); b.hidden = false; } }, q.flash);
 }
 async function ear(rate) { const q = G.q; if (!q?.audio) return; if (!await play(q.audio, q.aud, rate) && G?.q === q && !G.done) { G.mute = 1; const e = $('#txt'); if (e) e.innerHTML = `הקול לא זמין כרגע, אז הנה המילה כתובה: ${en(q.audio)}`; } }
 const good = ['נכון מאוד', 'יפה, הצלחת', 'בדיוק ככה', 'מצוין'];
 async function won() {
   const g = G, q = G.q; G.done = 1; if (!G.mute) write(q, !G.x.length, G.x, G.help); G.mute = 0;
-  if (q.bins) G.bins[q.ans].push(q.en); $('.say').textContent = G.x.length && q.why ? q.why : good[Math.random() * 4 | 0] + (q.after ? '. ' + q.after : ''); const h = $('#hole'); if (h) h.textContent = q.ans;
+  if (q.bins) G.bins[q.ans].push(q.en); $('.say').textContent = G.x.length && q.why ? q.why : good[Math.random() * 4 | 0] + (q.after ? '. ' + q.after : ''); const h = $('#hole'); if (h) h.textContent = q.ans; if (q.lift && $('#help')) $('#help').textContent = q.lift; $('#line')?.classList.remove('gone'); if ($('#peek')) $('#peek').hidden = true;
+  if (G.rise) { const n = G.rise; G.rise = 0; $('.say').innerHTML = `<b class="upped">דרגה ${n}!</b>`; }
   const wait = new Promise(y => setTimeout(y, G.g === 'race' ? 400 : G.x.length && q.why ? 2600 : q.after && q.type === 'build' ? 2000 : q.type === 'spot' ? 1700 : 950));
   if (me.sound && q.say) await Promise.race([play(q.say, q.aud), new Promise(y => setTimeout(y, 5000 / Voices.speed(mine().s).rate))]); await wait;
   if (G === g && G.q === q) { G.i++; next(); }
@@ -248,7 +263,7 @@ function abc(c) {
 }
 function crossword() {
   const c = Learn.cross(me.cx); if (!c) { G.g = 'type'; G.items = Learn.round(me.cx, 'type'); return G.items.length ? next() : home(); }
-  G.grid = c; G.t0 = Date.now(); const own = {}; c.list.forEach((p, k) => { p.x0 = []; [...p.w].forEach((l, i) => { const id = p.d ? p.x + ',' + (p.y + i) : p.x + i + ',' + p.y; (own[id] ??= { l, in: [] }).in.push(k); (p.cells ??= []).push(id); }); }); G.own = own;
+  G.grid = c; G.hd = Learn.heatOf(me.cx, 'cross'); G.t0 = Date.now(); const own = {}; c.list.forEach((p, k) => { p.x0 = []; [...p.w].forEach((l, i) => { const id = p.d ? p.x + ',' + (p.y + i) : p.x + i + ',' + p.y; (own[id] ??= { l, in: [] }).in.push(k); (p.cells ??= []).push(id); }); }); G.own = own;
   const nums = {}; c.list.forEach(p => nums[p.x + ',' + p.y] = p.n), cell = [];
   for (let y = 0; y < c.h; y++) for (let x = 0; x < c.w; x++) { const id = x + ',' + y; cell.push(own[id] ? `<button data-a="cell" data-v="${id}" aria-label="משבצת">${nums[id] ? `<small>${nums[id]}</small>` : ''}<b></b></button>` : '<i></i>'); }
   shell(`<h2>ממלאים את התשבץ</h2><div class="cross"><div class="cells" style="--w:${c.w}">${cell.join('')}</div><div class="clues">${c.list.map((p, k) => `<button data-a="clue" data-v="${k}"><em>${p.n}</em>${itemPic(p.it)}<span>${esc(p.it.he)}<small>${p.d ? 'למטה' : 'לרוחב'}, ${p.w.length} אותיות</small></span></button>`).join('')}</div></div>${say}${keys}`); clue(0);
@@ -271,7 +286,7 @@ function check(now) { // בודקים כל מילה שהתמלאה. גם מיל�
     if (p.ok || p.cells.some(i => !inkOf(i))) continue; const w = p.cells.map(inkOf).join('');
     if (w !== p.w) { if (p !== now) continue; p.x0.push(w); G.wait = 1; const g = G, bad = p.cells.filter((i, k) => inkOf(i) !== p.w[k]); bad.forEach(i => cellOf(i).classList.add('no', 'shake')); $('.say').textContent = 'יש כאן אות שלא במקום';
       setTimeout(() => { if (G !== g) return; G.wait = 0; bad.forEach(i => { cellOf(i).classList.remove('no', 'shake'); cellOf(i).lastChild.textContent = ''; }); if (p.x0.length > 1) { const i = bad[0]; cellOf(i).lastChild.textContent = p.w[p.cells.indexOf(i)]; cellOf(i).classList.add('good'); } if (p.cells.every(inkOf)) check(p); else clue(all.indexOf(p)); }, 900); continue; }
-    p.ok = 1; p.cells.forEach(i => cellOf(i).classList.add('good')); $$('.clues button')[all.indexOf(p)].classList.add('done'); write({ g: 'cross', s: 'w', id: p.id, it: p.it, en: p.en, ans: p.en }, !p.x0.length, p.x0); G.t0 = Date.now(); $('.say').textContent = good[Math.random() * 4 | 0]; if (me.sound) play(p.en, p.it.aud);
+    p.ok = 1; p.cells.forEach(i => cellOf(i).classList.add('good')); $$('.clues button')[all.indexOf(p)].classList.add('done'); write({ g: 'cross', s: 'w', hd: G.hd, id: p.id, it: p.it, en: p.en, ans: p.en }, !p.x0.length, p.x0); G.t0 = Date.now(); $('.say').textContent = good[Math.random() * 4 | 0]; if (me.sound) play(p.en, p.it.aud);
   }
   if (all.every(p => p.ok)) { const g = G; $$('.cells .on, .cells .at').forEach(b => b.classList.remove('on', 'at')); $('.say').textContent = 'התשבץ מלא'; return setTimeout(() => { if (G === g) end(); }, 1500); }
   if (all[G.cur].ok) clue(all.findIndex(p => !p.ok));
@@ -280,15 +295,15 @@ function check(now) { // בודקים כל מילה שהתמלאה. גם מיל�
 /* ---------- קלפי זיכרון ---------- */
 // מציאת זוג תלויה גם בזיכרון של המקום, ולכן היא לא נרשמת כתשובה נכונה או שגויה
 function mem() {
-  const l = Learn.cards(me.cx); if (!l) return home(); G.moves = 0; G.up = []; G.left = l.length; G.pairs = l.length;
+  const l = Learn.cards(me.cx); if (!l) return home(); G.moves = 0; G.face = []; G.left = l.length; G.pairs = l.length;
   G.cards = Learn.mix(l.flatMap(p => [{ p, t: `<span>${esc(p.en)}</span>` }, { p, t: itemPic(p.other) || (p.other.en ? `<span>${esc(p.other.en)}</span>` : `<small>${esc(p.other.he)}</small>`) }]));
-  shell(`<h2>הופכים שני קלפים, ומחפשים זוג</h2><div class="mem">${G.cards.map((c, i) => `<button data-a="flip" data-v="${i}" aria-label="קלף סגור"></button>`).join('')}</div>${say}`);
+  shell(`<h2>הופכים שני קלפים, ומחפשים זוג</h2><div class="mem ${G.cards.length > 12 ? 'much' : ''}">${G.cards.map((c, i) => `<button data-a="flip" data-v="${i}" aria-label="קלף סגור"></button>`).join('')}</div>${say}`);
 }
 function flip(i, b) {
-  if (G.up.length === 2 || b.classList.contains('up')) return; const c = G.cards[i], g = G; b.classList.add('up'); b.innerHTML = c.t; b.removeAttribute('aria-label'); G.up.push([c, b]); if (G.up.length < 2) return;
-  G.moves++; const [[x, bx], [y, by]] = G.up;
-  if (x.p === y.p) { [bx, by].forEach(z => z.classList.add('got')); G.up = []; note('mem', x.p.id); $('.say').innerHTML = en(x.p.en) + (x.p.it.kind === 'word' ? ' ' + esc(x.p.it.he) : ''); if (me.sound && x.p.it.kind === 'word') play(x.p.en, x.p.it.aud); if (!--G.left) setTimeout(() => { if (G === g) end(); }, 1600); return; }
-  setTimeout(() => { if (G !== g) return; G.up.forEach(([, z]) => { z.classList.remove('up'); z.innerHTML = ''; z.setAttribute('aria-label', 'קלף סגור'); }); G.up = []; }, 1100);
+  if (G.face.length === 2 || b.classList.contains('up')) return; const c = G.cards[i], g = G; b.classList.add('up'); b.innerHTML = c.t; b.removeAttribute('aria-label'); G.face.push([c, b]); if (G.face.length < 2) return;
+  G.moves++; const [[x, bx], [y, by]] = G.face;
+  if (x.p === y.p) { [bx, by].forEach(z => z.classList.add('got')); G.face = []; note('mem', x.p.id); $('.say').innerHTML = en(x.p.en) + (x.p.it.kind === 'word' ? ' ' + esc(x.p.it.he) : ''); if (me.sound && x.p.it.kind === 'word') play(x.p.en, x.p.it.aud); if (!--G.left) setTimeout(() => { if (G === g) end(); }, 1600); return; }
+  setTimeout(() => { if (G !== g) return; G.face.forEach(([, z]) => { z.classList.remove('up'); z.innerHTML = ''; z.setAttribute('aria-label', 'קלף סגור'); }); G.face = []; }, 1100);
 }
 
 /* ---------- סיפור ---------- */
@@ -317,28 +332,41 @@ function pair(id, b) {
   if (b.disabled) return; const r = b.dataset.r, on = $('.two .on'); if (!on || on.dataset.r === r) { on?.classList.remove('on'); if (on !== b) b.classList.add('on'); return; }
   on.classList.remove('on'); const L0 = r === '0' ? b : on, R = r === '0' ? on : b, p = G.list.find(z => z.id === L0.dataset.v);
   if (L0.dataset.v !== R.dataset.v) { p.x.push(G.list.find(z => z.id === R.dataset.v).en); [L0, R].forEach(z => { z.classList.remove('shake'); void z.offsetWidth; z.classList.add('shake'); }); $('.say').textContent = 'אלה לא זוג, אפשר לנסות שוב'; return; }
-  [L0, R].forEach(z => { z.classList.add('good'); z.disabled = true; }); write({ g: 'pairs', s: 'r', id: p.id, it: p.it, en: p.en, ans: p.en }, !p.x.length, p.x); G.t0 = Date.now(); p.ok = 1; $('.say').textContent = ''; if (me.sound && me.kid.skills.l && p.it.kind === 'word') play(p.en, p.it.aud);
+  [L0, R].forEach(z => { z.classList.add('good'); z.disabled = true; }); write({ g: 'pairs', s: 'r', hd: p.hd, id: p.id, it: p.it, en: p.en, ans: p.en }, !p.x.length, p.x); G.t0 = Date.now(); p.ok = 1; $('.say').textContent = ''; if (me.sound && me.kid.skills.l && p.it.kind === 'word') play(p.en, p.it.aud);
   if (G.list.every(z => z.ok)) { const g = G; $('.say').textContent = 'כל הזוגות נמצאו'; setTimeout(() => { if (G === g) end(); }, 1300); }
 }
 function race() {
-  G.until = Date.now() + 60000; G.bar = () => `<div class="clock"><i style="width:${Math.max(0, (G.until - Date.now()) / 600)}%"></i></div>`; G.items = [];
+  G.until = Date.now() + 60000; G.bar = () => `<div class="clock"><i style="width:${Math.max(0, (G.until - Date.now()) / 600)}%"></i></div>`; G.items = []; G.seen = new Set();
   G.tick = setInterval(() => { const c = $('.clock i'); if (c) c.style.width = Math.max(0, (G.until - Date.now()) / 600) + '%'; if (Date.now() > G.until && (!G.q || !G.done)) { clearInterval(G.tick); G.x = []; end(); } }, 250); raceNext();
 }
-function raceNext() { if (Date.now() > G.until) { clearInterval(G.tick); return end(); } if (!G.items[G.i]) { const last = G.items.at(-1)?.id; G.items.push(...Learn.pick(me.cx, 'race').sort((a, b) => (a.id === last) - (b.id === last))); } if (!G.items.length) return home(); show(Learn.ask(me.cx, G.items[G.i], 'race')); }
+function raceNext() { if (Date.now() > G.until) { clearInterval(G.tick); return end(); } if (!G.items[G.i]) { const last = G.items.at(-1)?.id; G.items.push(...Learn.pick(me.cx, 'race').sort((a, b) => (a.id === last) - (b.id === last))); } if (!G.items.length) return home(); hunt(); show(Learn.ask(me.cx, G.items[G.i], 'race')); }
+
+/* ---------- הדרגה ---------- */
+const SIGHTS = { 1: 'seedling', 4: 'deciduous-tree', 8: 'butterfly', 12: 'bird', 17: 'kite', 22: 'balloon', 28: 'cloud', 34: 'helicopter', 40: 'eagle', 46: 'rainbow', 52: 'airplane', 58: 'cloud', 64: 'satellite', 70: 'crescent-moon', 76: 'rocket', 82: 'ringed-planet', 88: 'star', 94: 'milky-way', 100: 'glowing-star' }, STEP = 44;
+const towerStrip = () => `<div class="tw" aria-hidden="true"><div class="ts" style="height:${103 * STEP}px;--y:0">${Object.entries(SIGHTS).map(([n, p], i) => `<span class="sight ${i % 2 ? 'l' : ''}" style="bottom:${n * STEP}px">${pic(p)}</span>`).join('')}<div class="tb">${Array.from({ length: 100 }, (_, i) => `<i data-n="${100 - i}">${100 - i}</i>`).join('')}</div><span class="av me">${faceOf(me.kid)}</span></div></div>`;
+function climbTo(n) { // מזיז את הדמות ואת המצלמה לדרגה
+  const s = $('.ts'), v = $('.tw'); if (!s) return; const n1 = Math.max(1, Math.min(100, n)), y = n1 * STEP; s.style.setProperty('--at', y + 'px'); s.style.transform = `translateY(${Math.max(0, Math.min(103 * STEP - v.clientHeight, y - v.clientHeight * .38))}px)`;
+  $$('.tb i').forEach(i => i.classList.toggle('lit', +i.dataset.n <= n1));
+}
+function ladderScreen() { // הדרגה של הילד, בלי השוואה לאף אחד אחר
+  if (!me.lv.all) return home(); hush(); G = { g: 'rank', items: [] }; const L0 = me.lv, was = Learn.level({ score: Learn.analyze(me.log, me.ix, { hist: 1 }).days.find(d => [...'rlw'].some(s => me.kid.skills[s] && d[s])) || {} }, me.kid).all;
+  G.bar = () => '<div class="floor"></div>'; shell(`<div class="pic" style="width:110px">${pic('glowing-star')}</div><h1>דרגה ${L0.all}</h1>${was && was < L0.all ? `<p style="font-size:20px;margin-top:8px">התחלת בדרגה ${was}</p>` : ''}<div class="myranks">${Object.entries(L0.by).filter(x => x[1]).map(([s, v]) => `<div class="meter"><b>${SKILLS[s]}</b><span>${v}</span><div><i style="width:${v}%"></i></div></div>`).join('')}</div><div class="acts" style="justify-content:center;margin:22px 0 0"><button class="main" data-a="home">למשחקים</button></div>`, G.bar());
+  requestAnimationFrame(() => requestAnimationFrame(() => climbTo(L0.all)));
+}
 
 /* ---------- סוף סבב ---------- */
 function end() {
-  clearInterval(G.tick); G.q = null; const b = G.fixed, pass = b && G.good / b.length >= me.ix.stages[(b[0].it.stage || 1) - 1].pass, w = Learn.uniq(G.won.filter(i => i && (i.kind === 'word' || i.kind === 'sound')), i => i.id);
-  shell(`<div class="pic">${b ? pic(pass ? 'trophy' : me.kid.fig) : faceOf(me.kid)}</div><h1>${b ? (pass ? (b[0].it.stage === me.ix.stages.length ? 'סיימת את כל המסלול!' : 'עברת לשלב הבא!') : 'כמעט! עוד קצת וזה שלך') : 'סיימנו!'}</h1><p style="margin:10px 0 6px;font-size:20px">${G.g === 'mem' ? `מצאת ${G.pairs} זוגות ב־${G.moves} ניסיונות` : G.total ? `בניסיון הראשון הצלחת ב־${G.good} מתוך ${G.total}` : 'אפשר לנסות שוב מתי שרוצים'}</p>${w.length ? `<p>מעכשיו זה שלך: ${w.map(i => en(i.en)).join(' ')}</p>` : ''}<div class="acts" style="justify-content:center;margin:18px 0 0"><button class="main" data-a="home">למסך הבית</button>${b ? '' : `<button class="sub" data-a="game" data-v="${G.g}">עוד סיבוב</button>`}</div>`, ' ');
+  clearInterval(G.tick); G.q = null; const now = me.lv.all, r0 = G.r0, up = now && now > (r0 || 0), b = G.fixed, pass = b && G.good / b.length >= me.ix.stages[(b[0].it.stage || 1) - 1].pass, w = Learn.uniq(G.won.filter(i => i && (i.kind === 'word' || i.kind === 'sound')), i => i.id);
+  shell(`<div class="pic">${b ? pic(pass ? 'trophy' : me.kid.fig) : faceOf(me.kid)}</div><h1>${b ? (pass ? (b[0].it.stage === me.ix.stages.length ? 'סיימת את כל המסלול!' : 'עברת לשלב הבא!') : 'כמעט! עוד קצת וזה שלך') : 'סיימנו!'}</h1><p style="margin:10px 0 6px;font-size:20px">${G.g === 'mem' ? `מצאת ${G.pairs} זוגות ב־${G.moves} ניסיונות` : G.total ? `בניסיון הראשון הצלחת ב־${G.good} מתוך ${G.total}` : 'אפשר לנסות שוב מתי שרוצים'}</p>${up ? `<div class="rose">${pic('rocket')}<div><b>דרגה ${now}</b><span>${!r0 ? 'זאת הדרגה שלך' : now - r0 > 5 ? `איזו קפיצה! מדרגה ${r0} לדרגה ${now}` : `עלייה מדרגה ${r0}`}</span></div></div>` : ''}${w.length ? `<p>מעכשיו זה שלך: ${w.map(i => en(i.en)).join(' ')}</p>` : ''}<div class="acts" style="justify-content:center;margin:18px 0 0"><button class="main" data-a="home">למסך הבית</button>${b ? '' : `<button class="sub" data-a="game" data-v="${G.g}">עוד סיבוב</button>`}</div>`, ' ');
 }
 
 /* ---------- הורים ---------- */
 async function parent(keep) {
   const y = app.firstChild?.scrollTop || 0, D = await call('parent'); P = { tab: 'kids', ...P, D, upd: await call('updateState') }; if (!D.kids.some(k => k.id === P.cur)) P.cur = D.kids[0]?.id; me = G = null;
-  for (const k of D.kids) k.has = Object.keys(k.packs).concat(k.old || []); if (P.tab === 'set') P.B = await call('backupInfo');
-  if (P.tab === 'kids' && P.cur) { const r = await call('kidLog', P.cur), ix = Learn.index(BASE, r.packs), an = Learn.analyze(r.log, ix); P.see = { ...r, ix, an }; }
+  for (const k of D.kids) k.has = Object.keys(k.packs).concat(k.old || []); if (P.tab === 'set') P.B = await call('backupInfo'); if (P.tab === 'kids' && api.gamesView && !P.games) P.games = await call('gamesView').catch(() => null);
+  if (P.tab === 'kids' && P.cur) { const r = await call('kidLog', P.cur), ix = Learn.index(BASE, r.packs), an = Learn.analyze(r.log, ix, { hist: 1 }); P.see = { ...r, ix, an }; }
   const t = (v, n) => `<button role="tab" data-a="tab" data-v="${v}" aria-selected="${P.tab === v}">${n}</button>`;
-  scrollTo(0, 0); app.innerHTML = `<main class="par" style="height:100%;overflow:auto"><header class="bar"><div class="wrap"><div class="top"><h1>אזור ההורים</h1>${api.web ? '<button class="pill" id="saved" data-a="websync" role="status"></button>' : ''}<button class="pill" data-a="out">יציאה</button></div><div class="tabs" role="tablist">${t('kids', 'הילדים')}${t('lib', 'הספרייה')}${t('set', 'הגדרות')}</div></div></header><div class="body"><div class="wrap"><div id="upnew"></div>${P.tab === 'kids' ? kidsTab() : P.tab === 'lib' ? libTab() : api.web ? webSet() : setTab()}</div></div></main>`; drawUpd(); if ($('#games')) drawGames(1); if ($('#gone')) drawGone(); $$('.wbox').forEach(siftBox); if ($('#lfind')) siftLib(); drawWords(); if (api.web) webState(); if (keep) app.firstChild.scrollTop = y;
+  scrollTo(0, 0); app.innerHTML = `<main class="par" style="height:100%;overflow:auto"><header class="bar"><div class="wrap"><div class="top"><h1>אזור ההורים</h1>${api.web ? '<button class="pill" id="saved" data-a="websync" role="status"></button>' : ''}<button class="pill" data-a="out">יציאה</button></div><div class="tabs" role="tablist">${t('kids', 'הילדים')}${t('lib', 'הספרייה')}${t('set', 'הגדרות')}</div></div></header><div class="body"><div class="wrap"><div id="upnew"></div>${P.tab === 'kids' ? P.fits && P.see ? fitsPage() : kidsTab() : P.tab === 'lib' ? libTab() : api.web ? webSet() : setTab()}</div></div></main>`; drawUpd(); if ($('#games')) drawGames(1); if ($('#gone')) drawGone(); $$('.wbox').forEach(siftBox); if ($('#lfind')) siftLib(); drawWords(); if (api.web) webState(); if (keep) app.firstChild.scrollTop = y;
 }
 /* כל תוכן הוא פריט בספרייה, ולכל שיוך של פריט לילד יש מצב */
 const STATE = { active: 'פעיל', focus: 'מיקוד', exam: 'הכנה למבחן', paused: 'מושהה' }, TYPE = { words: ['רשימת מילים', 'רשימות מילים'], read: ['סיפור או אנסין', 'סיפורים ואנסינים'], more: ['נושא או דקדוק', 'נושאים ודקדוק'] };
@@ -354,6 +382,49 @@ function kidItem(k, p) { // פריט אחד במסך של הילד
   const note = !st.length ? '' : `נרכשו ${n} מתוך ${st.length}${n === st.length ? a.state === 'exam' ? '. ממשיך לחזור עד המבחן' : a.state === 'focus' ? '. אפשר לסיים את המיקוד' : '' : ''}`;
   return `<div class="it ${a.state}"><div class="ih">${iconOf(p)}<div><b>${esc(p.title)}</b><small>${TYPE[typeOf(p)][0]}${st.length ? '' : p.list ? '. עוד אין בה מילים' : '. התוכן עוד לא הגיע מהגיבוי'}</small></div></div>${st.length ? `<div class="got"><span>${note}</span><div class="bar2"><i style="width:${n / st.length * 100}%"></i></div></div>` : ''}${seg(k, p)}<div class="tools"><button class="sub" data-a="open" data-v="${esc(p.id)}">${p.list || p.own ? 'פתיחה ועריכה' : 'פתיחה'}</button>${st.length ? statusBtn(k, p) : ''}<button class="sub" data-a="unlink1" data-k="${k.id}" data-v="${esc(p.id)}" data-n="${esc(p.title)}">הסרת השיוך</button></div></div>`;
 }
+// הרמה על סולם אחד, 1 עד 100
+function levelCard(k, an) {
+  const L0 = Learn.level(an, k), n = L0.all, on = Object.keys(L0.by), T = Math.min(...on.map(s => Learn.reach(P.see.ix, s))), by = Object.entries(L0.by), head = `<section class="card" id="level"><h2>הרמה של ${esc(k.name)}</h2>`;
+  if (!n) return `${head}<p>הרמה תופיע כאן אחרי סיבוב או שניים, בכל משחק ש${esc(k.name)} בוחר.</p></section>`;
+  const days = an.days.map(d => ({ d: d.d, n: Learn.level({ score: d }, k).all })).filter(d => d.n); P.days = days;
+  return `${head}<div class="big1"><b>${n}</b><span>מתוך 100<small>${Learn.bandOf(n)}${by.some(x => !x[1]) ? `. עוד אין ציון ב${by.filter(x => !x[1]).map(x => SKILLS[x[0]]).join(' וב')}` : ''}</small></span></div>
+<div class="scale" role="img" aria-label="הסולם מ־1 עד 100. הרמה עכשיו: ${n}"><i class="on" style="width:${n}%"></i><b style="inset-inline-start:${n}%"></b></div><div class="marks"><span>1<small>היכרות עם האותיות</small></span><span>25<small>משפטים קצרים</small></span><span>50<small>סיפורים וטקסטים</small></span><span>75<small>טקסט מורכב</small></span><span>100<small>שפת אם</small></span></div>
+${by.map(([s, v]) => `<div class="meter lv"><b>${SKILLS[s]}</b><span>${v || 'עוד לא נמדד'}</span><div><i style="width:${v}%"></i></div>${v ? `<small>${esc(Learn.canDo(P.see.ix, s, v))}</small>` : ''}</div>`).join('')}
+<h3 style="margin-top:20px">לאורך הזמן</h3>${days.length > 1 ? lineChart(days) : '<p class="note1">הגרף יופיע אחרי יום המשחק השני</p>'}
+<details class="how"><summary>נקודות לחיזוק</summary><p>המשחקים שמחזקים אותן מוצעים קודם.</p>${weakRows(k, an, P.see.ix)}</details><details class="how"><summary>איך זה נמדד</summary><p>כל תשובה, כמעט בכל משחק, מעדכנת את הציון. רק קלפי הזיכרון לא נספרים, כי ההצלחה בהם תלויה גם במזל. הצלחה בשאלה קשה מעלה אותו יותר מהצלחה בשאלה קלה. הציון עולה מיד כשיש לכך ביסוס, ויורד לאט ורק אחרי כמה קשיים.</p><p>הציון הוא הערכה של התוכנה, ולא מבחן רשמי. סטייה של כמה נקודות היא רגילה.</p><p>${T < 99 ? `עם המשימות שיש היום בתוכנה אפשר לטפס עד ${T} בערך, וזה עולה מעצמו כשנוספים תוכן ומשחקים. ` : ''}הדרגות הגבוהות נקבעות לפי המילים, הדקדוק והטקסטים הקשים שבתוכנה. דיבור וכתיבה חופשית עוד לא נבדקים, ולכן גם דרגה גבוהה מאוד לא אומרת דיבור ברמה של שפת אם.</p></details></section>`;
+}
+// מה חלש ביחס לשאר, ולכן בא קודם במשחקים
+function weakRows(k, an, ix) {
+  const l = Learn.weak({ an, ix, kid: k, sound: true }).filter(x => !x.fam).slice(0, 4); if (!l.length) return '<p class="note1">אין כרגע פער בולט בין התחומים</p>';
+  return `<ul class="weak">${l.map(x => `<li><b>${SKILLS[x.s]}, ${Learn.PARTS[x.kind]}</b><span>דרגה ${x.at}, נמוך ב־${Math.round(x.gap)} מהממוצע</span></li>`).join('')}</ul>`;
+}
+// כל המשחקים של הילד: מה מקדם אותו עכשיו, מה כבר קל לו ומה עוד מעליו. ההורה בוחר מה להציג. הטווח של כל משחק נגזר מהתוכן
+// הסיווג מחושב כאן מחדש בכל פתיחה, ואצל הילד אחרי כל תשובה, ולכן הכלל ממשיך לפעול כשהילד מתקדם
+function gamesOf(k, an, ix) {
+  const big = (P.games?.list || []).filter(g => g.state === 'ready' || g.state === 'update'); big.forEach(g => Learn.nameGame(g.id, g.name)); const cx = { an, ix, kid: k, today: today(), sound: true }, ids = [...Object.keys(GAMES), ...Object.keys(Learn.CLASSIC || {}), ...big.map(g => g.id)].filter(g => k.skills[Learn.gameOf(g).s]), v = Learn.visible(cx, ids);
+  return { empty: v.empty, list: ids.map(g => ({ g, x: Learn.gameOf(g), fit: Learn.fit(cx, g), v: Learn.range(ix, g), pin: k.pins[g] || 'auto', on: v.games.includes(g) })) };
+}
+const FITS = [['now', 'מקדם עכשיו', 'משחקים שמתאימים לדרגה, ומעלים אותה'], ['hard', 'מעל הרמה', 'קשים יותר, למי שאוהב אתגר'], ['easy', 'מתחת לרמה', 'קלים, בשביל הכיף והחזרה']], PINS = [['auto', 'אוטומטי'], ['on', 'להציג תמיד'], ['off', 'להסתיר תמיד']];
+function fitCard(k, an, ix) { // בניהול הילד רק שורה ולחצן. הבחירה עצמה במסך נפרד
+  const { list, empty } = gamesOf(k, an, ix), n = list.filter(x => x.on).length;
+  return `<section class="card" id="fit"><h2>המשחקים של ${esc(k.name)}</h2><p>${empty ? 'הבחירה לא משאירה אף משחק, וכדאי לעדכן אותה' : n === list.length ? `מוצגים כל ${n} המשחקים` : `מוצגים ${n} מתוך ${list.length} משחקים`}</p><div class="acts" style="margin:12px 0 0"><button class="main" data-a="fits">בחירת משחקים</button></div></section>`;
+}
+function fitsPage() {
+  const k = P.D.kids.find(x => x.id === P.cur), { an, ix } = P.see, L0 = Learn.level(an, k), { list, empty } = gamesOf(k, an, ix), n = list.filter(x => x.on).length, rule = k.show || FITS.map(f => f[0]), pinned = Object.keys(k.pins).length, no = Object.keys(SKILLS).filter(s => k.skills[s] && !L0.by[s]);
+  const line = ({ g, x, v, pin, on }) => { const at = L0.by[x.s]; return `<div class="gr ${on ? '' : 'off'}"><div class="gn"><b>${esc(x.n)}</b><span>${SKILLS[x.s]}, דרגות ${v.from} עד ${v.to}. ${on ? 'מוצג' : 'מוסתר'}</span></div><div class="rg" aria-hidden="true"><i style="inset-inline-start:${v.from}%;width:${v.to - v.from}%"></i>${at ? `<b style="inset-inline-start:${at}%"></b>` : ''}</div><div class="seg pk" role="group" aria-label="${esc(x.n)}">${PINS.map(([p, t]) => `<button data-a="pickgame" data-v="${p}" data-g="${g}" aria-pressed="${p === pin}">${t}</button>`).join('')}</div></div>`; };
+  return `<button class="sub backb" data-a="fitsout">חזרה אל ${esc(k.name)}</button><h1 style="font-size:32px;margin:12px 0 6px">המשחקים של ${esc(k.name)}</h1><p class="sees ${empty ? 'none3' : ''}" role="status">${empty ? `הבחירה הזאת לא משאירה אף משחק. עד שתשתנה, ${esc(k.name)} רואה את המשחקים שמקדמים עכשיו.` : `כרגע מוצגים אצל ${esc(k.name)} ${n} מתוך ${list.length} משחקים.`}</p>
+<section class="card" style="margin-top:14px"><h2>הכלל: אילו משחקים להציג</h2><p>אפשר לסמן כל שילוב. כשהדרגה של ${esc(k.name)} משתנה המשחקים מתעדכנים לבד, וגם משחק חדש בתוכנה מצטרף לפי הכלל.</p>${FITS.map(([f, t, d]) => `<label class="row"><span>${t}: ${(c => c > 1 ? c + ' משחקים' : c ? 'משחק אחד' : 'אין כרגע')(list.filter(x => x.fit === f).length)}<small>${d}</small></span><input type="checkbox" class="sw" role="switch" data-c="fitrule" data-v="${f}" ${rule.includes(f) ? 'checked' : ''}></label>`).join('')}<p class="note1" style="margin-top:10px">כדי להציג רק משחקים מסוימים מכבים את שלושת הסימונים, ובוחרים למטה "להציג תמיד".${no.length && L0.all ? ` ב${no.map(s => SKILLS[s]).join(' וב')} עוד אין דרגה, ולכן הסיווג שם עוד ישתנה.` : ''}</p>${pinned ? `<div class="acts" style="margin:10px 0 0"><button class="sub" data-a="unpin">להחזיר את כל המשחקים לאוטומטי</button></div>` : ''}</section>
+<p style="margin:18px 0 0">בחירה למשחק אחד גוברת על הכלל. הפס מראה לאילו דרגות המשחק מתאים, והנקודה היא הדרגה של ${esc(k.name)}.</p><div class="fitcols">${FITS.map(([f, t]) => [f, t, list.filter(x => x.fit === f)]).filter(x => x[2].length).map(([f, t, m]) => `<section class="card fits ${f}"><h2>${t}</h2>${m.map(line).join('')}</section>`).join('')}</div>`;
+}
+function lineChart(days) { // קו אחד, מהיום הראשון בשמאל עד היום בימין
+  const W = 440, H = 170, l = 30, r = 34, t = 14, b = 26, t0 = Date.parse(days[0].d), t1 = Date.parse(days.at(-1).d), most = 100, x = d => l + (W - l - r) * (Date.parse(d.d) - t0) / (t1 - t0 || 1), y = v => t + (H - t - b) * (1 - v / most), pts = days.map(d => [x(d), y(d.n)]), end = pts.at(-1); P.pts = pts;
+  return `<div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="הרמה עלתה או ירדה מ־${days[0].n} ל־${days.at(-1).n}">${[0, 25, 50, 75, 100].filter(v => v <= most).map(v => `<path class="gl" d="M${l} ${y(v)}H${W - r}"/><text x="${l - 7}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('')}<path class="ln" d="M${pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L')}"/><path class="cr" d="M0 ${t}V${H - b}" hidden/><circle class="dot" cx="${end[0]}" cy="${end[1]}" r="5"/><text class="val" x="${end[0] + 9}" y="${end[1] + 5}">${days.at(-1).n}</text><text x="${l}" y="${H - 6}">${esc(dayHe(days[0].d))}</text><text x="${W - r}" y="${H - 6}" text-anchor="end">${esc(dayHe(days.at(-1).d))}</text></svg><div class="tip" hidden></div></div><details class="how"><summary>הנתונים בטבלה</summary><div class="tall"><table class="t1"><tr><th>יום</th><th>רמה</th></tr>${[...days].reverse().map(d => `<tr><td>${esc(dayHe(d.d))}</td><td>${d.n}</td></tr>`).join('')}</table></div></details>`;
+}
+document.addEventListener('pointermove', e => { // היום והרמה ליד הסמן
+  const c = e.target.closest?.('#chart'); if (!c) { const t = $('#chart .tip'); if (t && !t.hidden) { t.hidden = true; $('#chart .cr').setAttribute('hidden', ''); } return; }
+  const v = c.querySelector('svg').getBoundingClientRect(), x = (e.clientX - v.left) / v.width * 440, i = P.pts.reduce((a, p, k) => Math.abs(p[0] - x) < Math.abs(P.pts[a][0] - x) ? k : a, 0), [px, py] = P.pts[i], t = c.querySelector('.tip'), m = c.querySelector('.cr'); m.removeAttribute('hidden'); m.setAttribute('transform', `translate(${px} 0)`);
+  t.hidden = false; t.innerHTML = `<b>${P.days[i].n}</b> ${esc(dayHe(P.days[i].d))}`; t.style.left = Math.max(14, Math.min(86, px / 440 * 100)) + '%'; t.style.top = py / 170 * v.height - 44 + 'px';
+});
 function kidsTab() {
   const { D, see } = P, k = D.kids.find(x => x.id === P.cur), add = '<button class="add" data-a="newkid">הוספת ילד</button>'; if (!k) return `<section class="card"><h2>מתחילים כאן</h2><p>מוסיפים ילד, ואפשר ללמוד מיד. כל ילד מתחיל מהמסלול הבסיסי, והתוכנה מתאימה את עצמה תוך כדי הלמידה.</p><div class="kids" style="margin:16px 0 0">${add}</div></section>`;
   const { an, ix, log } = see, on = [...'rwl'].filter(s => k.skills[s]), real = log.filter(e => typeof e.ok === 'boolean'), rank = { exam: 0, focus: 1, active: 2, paused: 3 }, have = D.library.filter(p => k.packs[p.id]).sort((a, b) => rank[k.packs[a.id].state] - rank[k.packs[b.id].state]), first = Learn.focusOf(k).length;
@@ -363,7 +434,7 @@ function kidsTab() {
 <div class="cols"><div><section class="card" id="mine"><h2>מה משויך אל ${esc(k.name)}</h2><p>התוכן נמצא בספרייה, וכאן קובעים מה מתרגלים ממנו</p><div class="acts" style="margin:12px 0 4px"><button class="main" data-a="newitem" data-k="${k.id}">פריט חדש</button><button class="sub" data-a="fromlib" data-k="${k.id}">שיוך מהספרייה</button></div>
 ${have.length ? `<div class="its">${have.map(p => kidItem(k, p)).join('')}</div>` : '<p class="none2">עוד לא שויך כלום, ובינתיים לומדים מהמסלול הבסיסי</p>'}${have.length ? '<div class="about"><h3>מה אומר כל מצב</h3><p><b>פעיל:</b> מתורגל לצד המסלול הבסיסי</p><p><b>מיקוד:</b> בא לפני כל השאר</p><p><b>הכנה למבחן:</b> קודמת לכול, וחוזרת גם על מה שנרכש</p><p><b>מושהה:</b> לא מתורגל</p><p>הילד לא רואה את המצבים</p></div>' : ''}
 <div class="row"><span>המסלול הבסיסי<small>${first ? 'משלים את מה שחסר לצד המיקוד או ההכנה למבחן' : 'פעיל תמיד, אצל כל ילד'}</small></span></div></section></div><div>
-<section class="card"><h2>ההתקדמות של ${esc(k.name)}</h2><div class="stat"><div><b>${real.length}</b>תשובות</div><div><b>${days}</b>ימי למידה</div><div><b>${mastered}</b>פריטים שנרכשו</div></div>${prog}<h3 style="margin-top:18px">כדאי לחזור על</h3><div class="words">${hard.length ? hard.map(x => `<span title="${esc(x.it.he)}">${esc(x.it.en)}</span>`).join('') : 'אין כרגע פריטים שחוזרות בהם טעויות'}</div>
+${levelCard(k, an)}${fitCard(k, an, ix)}<section class="card"><h2>ההתקדמות של ${esc(k.name)}</h2><div class="stat"><div><b>${real.length}</b>תשובות</div><div><b>${days}</b>ימי למידה</div><div><b>${mastered}</b>פריטים שנרכשו</div></div>${prog}<h3 style="margin-top:18px">כדאי לחזור על</h3><div class="words">${hard.length ? hard.map(x => `<span title="${esc(x.it.he)}">${esc(x.it.en)}</span>`).join('') : 'אין כרגע פריטים שחוזרות בהם טעויות'}</div>
 <div class="acts" style="margin:18px 0 0"><button class="main" data-a="rep">דוח על ${esc(k.name)}</button></div></section>
 <section class="card"><h2>במה מתרגלים</h2><p>משחקים של מיומנות כבויה לא מופיעים אצל הילד</p>${[...'rwl'].map(s => `<div class="row"><span>${SKILLS[s]}<small>${Object.values(GAMES).filter(g => g.s === s).map(g => g.n.replace('?', '')).join(', ')}</small></span><input type="checkbox" class="sw" role="switch" aria-label="${SKILLS[s]}" id="sk-${s}" data-c="skill" data-v="${s}" ${k.skills[s] ? 'checked' : ''}></div>`).join('')}</section>
 <section class="card"><h2>הקול של ${esc(k.name)}</h2><p>אפשר לבחור גם במסך המשחקים של הילד</p>${voicePick(k.voice)}</section>
@@ -604,7 +675,7 @@ const act = {
   async nolink() { dlg.oncancel = null; await call('backupCancel'); dlg.close(); },
   async backnow() { const b = $('[data-a="backnow"]'); b.disabled = true; b.textContent = 'מגבה'; const r = await call('backupNow'); await parent(1); toast(r.error || 'הגיבוי הושלם'); },
   unlink: () => sure('לנתק את הגיבוי?', 'שום דבר לא נמחק, לא במחשב ולא בגוגל. דברים חדשים לא יגובו עד שתתחברו שוב.', 'ניתוק', async () => { await call('backupOff'); await parent(1); }),
-  sound() { me.sound = !me.sound; keepSound(); hush(); home(); }, big: v => Big.open(v), bigat: (v, b) => Big.open(b.dataset.g, v), bigout: () => Big.close().then(home),
+  view(v) { viewNow(v); const y = scrollY; home(); scrollTo(0, y); }, sound() { me.sound = !me.sound; keepSound(); hush(); home(); }, big: v => Big.open(v), bigat: (v, b) => Big.open(b.dataset.g, v), bigout: () => Big.close().then(home),
   gload: async v => { P.games = await call('gameLoad', v); drawGames(); }, gstop: async v => { P.games = await call('gameStop', v); drawGames(); }, glook: async () => { P.games = await call('gamesView', true); drawGames(); },
   gdrop(v) { const g = P.games.list.find(x => x.id === v); sure(`להסיר את ${g.name}?`, `יתפנו ${mega(g.used)} מגה במחשב הזה. ההתקדמות של הילדים נשמרת, ואם המשחק יותקן שוב הם ימשיכו מאותו מקום.`, 'הסרה', async () => { P.games = await call('gameRemove', v); drawGames(); }); },
   voices: voicesBox, vdone: () => dlg.close(), vset: v => setVoice({ v }), sset: s => setVoice({ s }),
@@ -612,9 +683,10 @@ const act = {
   spot: (v, b) => spot(+v, b), mend: (v, b) => mend(+v, b), abc, clue: v => clue(+v), cell, flip: (v, b) => flip(+v, b),
   next: () => { hush(); G.i = 0; next(); }, line: v => line(+v), hint: () => { G.help = 1; play(G.q.audioHint, G.q.it?.kind === 'word' ? G.q.aud : null); },
   help() { G.help = 1; $('#help').textContent = G.q.askHe; $$('.opt').forEach((b, i) => { const t = G.q.opts?.[i]?.tip || (G.q.hes && G.q.hes[+b.dataset.v]); if (t && !b.querySelector('small')) b.insertAdjacentHTML('beforeend', `<small>${esc(t)}</small>`); }); },
+  flash() { G.help = 1; flash(); }, lift() { G.help = 1; $('#help').textContent = G.q.lift; }, ladder: ladderScreen,
   back() { const e = $('#back'); if (e.hidden) peek(); else e.hidden = true; }, rule() { G.help = 1; const r = G.q.rule; box(`<h2>${esc(r.he)}</h2><div class="explain">${esc(r.explain)}</div><div class="acts"><button class="main" data-a="close">חזרה לשאלה</button></div>`); },
   word(v) { const i = me.ix.items.get(v); if (me.sound) play(i.en, i.aud); toast(`הפירוש הוא: ${i.he}`); },
-  tab: v => { P.tab = v; P.open = P.from = null; return parent(); }, cur: v => { P.cur = v; return parent(); }, fig: v => edit(P.cur, { fig: v }),
+  pickgame: (v, b) => edit(P.cur, { game: b.dataset.g, pin: v }), unpin: () => edit(P.cur, { unpin: 1 }), fits: () => { P.fits = 1; return parent(); }, fitsout: () => { P.fits = 0; return parent(); }, tab: v => { P.tab = v; P.fits = 0; P.open = P.from = null; return parent(); }, cur: v => { P.cur = v; return parent(); }, fig: v => edit(P.cur, { fig: v }),
   newkid() { box(`<h2>ילד חדש</h2><label style="display:block;margin-top:12px">שם<input class="txt" id="kidname" maxlength="20" autocomplete="off"></label><p class="err" id="err"></p><div class="acts" style="margin-top:4px"><button class="main" data-a="dokid">הוספה</button>${close}</div>`); $('#kidname').focus(); },
   async dokid() { let k; try { k = await call('addKid', $('#kidname').value); } catch (e) { return $('#err').textContent = e.message; } dlg.close(); P.cur = k.id; await parent(); },
   rmkid() { const k = P.D.kids.find(x => x.id === P.cur); sure(`להסיר את ${k.name}?`, 'ההתקדמות לא תופיע יותר בתוכנה. עותק נשאר בתיקיית הנתונים, בתיקייה removed ליתר ביטחון. כדי שלא יישאר עותק, בוחרים במקום זה במחיקה לגמרי.', 'הסרה', async () => { await call('removeKid', k.id); await parent(); }); },
@@ -656,6 +728,7 @@ const act = {
   async copyrep() { let o; try { o = repOpt(); } catch (e) { return $('#err').textContent = e.message; } await call('copyReport', o); dlg.close(); toast('הנתונים הועתקו, ואפשר להדביק אותם בכלי'); }
 };
 const change = {
+  fitrule: (v, b) => edit(P.cur, { fit: v, on: b.checked }),
   skill: (v, b) => edit(P.cur, { skill: v, on: b.checked }), assign: (v, b) => edit(b.dataset.k, { pack: v, assigned: b.checked }), folder: async (v, b) => { await call('editItem', v, { folder: b.value }); await parent(1); toast('נשמר'); },
   async haspw(v, b) { const id = P.cur; if (!b.checked) return edit(id, { code: null }); b.checked = false; await edit(id, { code: await twice('סיסמה לילד') }); toast('הסיסמה נשמרה'); }
 };
@@ -684,7 +757,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'c2') return run(act.dosetup); if (typing || !G) return;
   const z = letterOf(e); if (z && (G.grid || G.q?.type === 'type')) { if (z === 'back') e.preventDefault(); return abc(z); }
   if (G.q?.type === 'build' && !G.q.sep && z) { const c = $$('.chips button:not(.used)').find(b => b.dataset.v.toLowerCase() === z); if (c) tok(c); return; }
-  if (G.q?.type === 'choice' && /^[1-4]$/.test(e.key)) $$('.opts .opt')[+e.key - 1]?.click();
+  if (G.q?.type === 'choice' && /^[1-6]$/.test(e.key)) $$('.opts .opt')[+e.key - 1]?.click();
   if (e.key === ' ' && G.q?.audio && e.target.tagName !== 'BUTTON') { e.preventDefault(); ear(); }
 });
 // הגיבוי הביא משהו ממחשב אחר, או הסתיים. מסך שאפשר לרענן בלי להפריע מתעדכן
