@@ -32,9 +32,10 @@ const CityGame = (() => {
   const gain = n => { $('.cgain')?.remove(); $('.city').insertAdjacentHTML('beforeend', `<b class="cgain" role="status"><i class="coin"></i>+${n} הסתדרת בלי תרגום!</b>`); const g = $('.cgain'), a = $('#ccoins').getBoundingClientRect(); g.style.left = a.left + a.width / 2 + 'px'; g.addEventListener('animationend', () => g.remove()); };
   const lost = c => { const b = $('.csolo'); if (b) { b.classList.add('off'); if (!b.matches('.tiny')) b.textContent = LOST[c]; } };
   // keys: המילים שההחלטה תלויה בהן. התוכנה מחליטה מה מהן נספר: רק מילים שהילד כבר פגש, או שהגיע לשלב שלהן
-  function mark(ok, keys, got) {
+  function mark(ok, keys, got, right = keys.join(' ')) { // right: הטקסט הנכון, כשהוא באנגלית ומה שמוצג בעברית
+    
     if (got) talk.x.push(got); if (!ok) { note('x', talk.key); lost('x'); } if (talk.over) return; talk.over = 1; const s = talk.s, now = fe.learner.stage[s];
-    fe.answer({ skill: s, items: [...new Set(keys.map(k => dict(k)?.id).filter(Boolean))], ok, shown: talk.text, right: keys.join(' '), chose: ok ? [] : talk.x.slice(), help: [...talk.help], ms: Date.now() - talk.t0, at: talk.code }).catch(fail);
+    fe.answer({ skill: s, items: [...new Set(keys.map(k => dict(k)?.id).filter(Boolean))], ok, shown: talk.text, right, chose: ok ? [] : talk.x.slice(), help: [...talk.help], ms: Date.now() - talk.t0, at: talk.code }).catch(fail);
     if (ok && (talk.help.size || real(s) > lv(s))) return; const d = C.learned(st, s, ok, now); if (d > 0) toast('ממחר כבר ידברו איתך ברחוב כמו עם מי שמכיר את השוק היטב'); // עזרה במילה לא מורידה גובה, אבל גם לא מעלה
   }
   // טקסט באנגלית: לחיצה על מילה מציגה את הפירוש ומשמיעה אותה
@@ -266,7 +267,7 @@ const CityGame = (() => {
   }
   function sign() { const s = C.sign(st, lv('w')); begin('sign-' + s.g, s.he, 'w'); win = { kind: 'sign', s, toks: s.en.split(' '), at: 0, miss: 0 }; win.mix = mix(win.toks.map((t, i) => i)); drawSign(); }
   function drawSign(say = '') { const { s, toks, at, mix, used = [] } = win; frame(`<div class="cbody"><header class="ctop"><h2>שלט לדוכן</h2>${back('c_go', 'stall', 'חזרה')}</header><p>זה הנוסח שצריך לכתוב על השלט: <b>${esc(s.he)}</b></p><div class="csign en">${toks.map((t, i) => i < at ? `<span>${esc(t)}</span>` : '<i></i>').join(' ')}</div><div class="clabels">${mix.map(i => `<button class="clabel en" data-a="c_tile" data-v="${i}" ${used.includes(i) ? 'disabled' : ''}>${esc(toks[i])}</button>`).join('')}</div><p class="csay" role="status">${say}</p></div>`); }
-  function tile(i) { const { toks } = win; if (toks[i] !== toks[win.at]) { mark(false, [], [...toks.slice(0, win.at), toks[i]].join(' ')); win.miss++; return drawSign(win.miss > 2 ? `המילה הבאה בשלט היא: ${en(toks[win.at])}` : 'זאת לא המילה הבאה.'); } win.at++; (win.used ||= []).push(i); if (win.at < toks.length) return drawSign(); mark(true, []); st.sign = st.day; save(); if (listens()) play(win.s.en); stall('השלט מוכן, ותלינו אותו על הדוכן.'); }
+  function tile(i) { const { toks } = win; if (toks[i] !== toks[win.at]) { mark(false, [], [...toks.slice(0, win.at), toks[i]].join(' '), win.s.en); win.miss++; return drawSign(win.miss > 2 ? `המילה הבאה בשלט היא: ${en(toks[win.at])}` : 'זאת לא המילה הבאה.'); } win.at++; (win.used ||= []).push(i); if (win.at < toks.length) return drawSign(); mark(true, [], '', win.s.en); st.sign = st.day; save(); if (listens()) play(win.s.en); stall('השלט מוכן, ותלינו אותו על הדוכן.'); }
   function openStall() { st.many = C.crowd(st); st.guest = 0; st.step = 'stall'; save(); guestNext(); }
   function guestNext() {
     if (st.guest >= st.many || !Object.keys(st.goods).some(id => C.split(id).G.price)) return endStall(); const s = listens() ? 'l' : 'r', a = C.ask(st, st.guest, lv(s)); if (a) return askNext(a, s); const g = C.guest(st, st.guest, lv(s)); begin('guest', g.en, s, '#' + st.guest); win = { kind: 'guest', g, put: {}, t0: Date.now(), wait: 26 + lv(s) * 8, look: 'stall', actors: [{ who: g.look, u: 12.9, v: 8.3 }] }; if (s === 'l') { win.quiet = win.mute = 1; const n = C.ask(st, st.guest + 1, lv(s)); if (st.guest + 1 < st.many) loud(n.en); } drawGuest(st.day === 1 && !st.guest && s === 'r' ? 'הנה הלקוח הראשון שלנו! נראה מה הוא מבקש, נשים את זה על המגש ונלחץ על "בבקשה".' : ''); if (s === 'l') hearGuest();

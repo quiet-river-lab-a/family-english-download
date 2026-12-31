@@ -34,7 +34,7 @@
   };
   // משחק העיר לא בנוי מסבבים, ולכן הוא לא ברשימה שממנה בוחרים מה לתרגל. התשובות שלו נספרות כמו בשאר המשחקים
   // כך גם כל משחק גדול אחר. nameGame: השם שלו, לדוח
-  const BIG = { city: { n: 'הרחוב הראשון', s: 'r', hard: 1, to: 8 }, kingdom: { n: 'הממלכה האבודה', s: 'r', hard: 1, to: 3 } }, gameOf = g => GAMES[g] || CLASSIC[g] || BIG[g] || { n: g, hard: 1 }, nameGame = (id, n) => { if (!GAMES[id]) BIG[id] = { s: 'r', hard: 1, ...BIG[id], n }; };
+  const BIG = { city: { n: 'הרחוב הראשון', s: 'r', hard: 1, from: 3, to: 8 }, kingdom: { n: 'הממלכה האבודה', s: 'r', hard: 1, to: 3 } }, gameOf = g => GAMES[g] || CLASSIC[g] || BIG[g] || { n: g, hard: 1 }, nameGame = (id, n) => { if (!GAMES[id]) BIG[id] = { s: 'r', hard: 1, ...BIG[id], n }; };
   // from, to: השלב הראשון והאחרון שהמשחק מתאים להם, רק כשזה לא נגזר מהתוכן שלו. ראו range
   // plus: משחק שמוסיף תרגול, בלי להוסיף דרישה למה שנחשב נרכש. hard: טעות מקרבת את החזרה הבאה, ולא מבטלת מה שנרכש. as: אותו סוג משימה כמו משחק אחר
   const SKILLS = { r: 'קריאה', w: 'כתיבה', l: 'שמיעה' };
@@ -228,7 +228,9 @@
     for (let i = 0; i < SPAN; i++) q[i] /= t; z.p = q; z.w += w; gauge(z);
     // המספר שמוצג: רק כשיש מספיק תשובות. עולה מיד, ויורד לאט ורק אחרי פער ברור
     // מי שענה כמעט הכול נכון על חומר קל נמצא מעליו, אבל לא ידוע בכמה: מקבל ציון זהיר, והשאלות הבאות מטפסות עד שברור
-    const sure = z.mean - Math.max(0, z.sd - 7); if (!z.shown) { if (z.w >= 6 && z.sd < 7 || z.w >= 40) z.shown = Math.max(1, Math.floor(sure)); } else if (sure >= z.shown + 1) z.shown = Math.floor(sure); else if (z.mean < Math.floor(z.shown) - 3) z.shown = Math.max(1, z.shown - .25);
+    const sure = z.mean - Math.max(0, z.sd - 7); if (z.w >= 6 && z.sd < 7) z.firm = 1;
+    // firm: ידוע איפה הילד. לפני זה המספר הוא "לפחות", ומשתנה חופשי לשני הכיוונים
+    if (!z.firm) { if (z.w >= 5) z.shown = Math.max(1, Math.floor(sure)); } else if (!z.shown) z.shown = Math.max(1, Math.floor(sure)); else if (sure >= z.shown + 1) z.shown = Math.floor(sure); else if (z.mean < Math.floor(z.shown) - 3) z.shown = Math.max(1, z.shown - .25);
     // השלב שממנו באות השאלות: קופץ גם כמה שלבים יחד כשברור שהילד מעליהם, ויורד כשברור שהוא מתחתיהם. מעט מתחת לגבול, כי שם מצליחים בערך בשמונה מכל עשר
     if (z.w >= 4) { const up = stageAt(ix, z.mean - 2.5 - .5 * z.sd), down = stageAt(ix, z.mean - 1); if (up > z.place) z.place = up; else if (down < z.place) z.place = down; }
   }
@@ -236,8 +238,8 @@
   const heatOf = (cx, g) => Math.floor(cx.an?.heat?.[g] ?? startHeat(cx.an?.lv?.[(GAMES[g] || CLASSIC[g])?.s]));
   // הדרגה: ממוצע המיומנויות הפעילות. מיומנות שעוד לא נמדדה נחשבת מעט מתחת לאחרות, כדי שמדידה ראשונה שלה לא תפיל את המספר
   function level(an, kid) {
-    const by = Object.fromEntries([...'rlw'].filter(s => kid.skills[s]).map(s => [s, an.score[s] || 0])), l = Object.values(by), got = l.filter(Boolean); if (!got.length) return { all: 0, by };
-    const m = got.reduce((a, b) => a + b, 0) / got.length; return { all: Math.max(1, Math.round((m * got.length + Math.max(1, m - 5) * (l.length - got.length)) / l.length)), by };
+    const by = Object.fromEntries([...'rlw'].filter(s => kid.skills[s]).map(s => [s, an.score[s] || 0])), l = Object.values(by), got = l.filter(Boolean), open = Object.keys(by).filter(s => by[s] && an.lv && !an.lv[s]?.firm); if (!got.length) return { all: 0, by, open };
+    const m = got.reduce((a, b) => a + b, 0) / got.length; return { all: Math.max(1, Math.round((m * got.length + Math.max(1, m - 5) * (l.length - got.length)) / l.length)), by, open }; // open: מיומנויות שהמספר שלהן הוא עוד "לפחות"
   }
   // עד איזו דרגה אפשר להגיע עם מה שיש עכשיו: השלב האחרון, המשחק הקשה ביותר, וארבע דרגות קושי. עולה מעצמו כשנוסף תוכן
   const reach = (ix, s) => { const m = ix.reach ??= {}; return m[s] ??= Math.max(...Object.keys(GAMES).filter(g => GAMES[g].s === s).map(g => range(ix, g).to)); };
@@ -254,9 +256,11 @@
   function fit(cx, g) {
     const { ix, an, kid } = cx, s = gameOf(g).s || 'r', z = an.lv[s], v = range(ix, g);
     if (GAMES[g] && focusOf(kid).some(p => g === 'story' || g === 'tale' ? ix.sources[p]?.tales.length : ix.sources[p]?.items.some(i => can(ix.items.get(i), g)))) return 'now'; // מה שההורה ביקש להתמקד בו מתאים תמיד
+    // משחק גדול משלב כמה מיומנויות, ולכן נמדד מול הדרגה הכללית, המספר שהילד וההורה רואים, ובדיוק לפי הטווח הכתוב לו
+    if (!GAMES[g] && !CLASSIC[g]) { const all = level(an, kid).all; return v.from > 1 && all < v.from ? 'hard' : v.b < ix.stages.length && all > v.to ? 'easy' : 'now'; }
     // משחק שמגיע עד סוף התוכן אף פעם לא קל מדי, גם אצל מי שכבר עבר אותו: אין משהו קשה ממנו.
     // לפי הדרגה המוצגת, שיורדת לאט ורק אחרי פער ברור. לכן יום חלש אחד לא מעביר משחק מקבוצה לקבוצה
-    return an.stage[s].n < v.a && !(z?.shown >= v.from - 3) ? 'hard' : z?.shown > v.to + 2 && v.b < cx.ix.stages.length ? 'easy' : 'now';
+    return an.stage[s].n < v.a && !((z?.firm ? z.shown : z?.w >= 5 ? z.mean : 0) >= v.from - 3) ? 'hard' : z?.shown > v.to + 2 && v.b < cx.ix.stages.length ? 'easy' : 'now';
   }
   // מה ההורה בחר להציג: show הוא הכלל, אילו קבוצות להציג. pins הן בחירות למשחק אחד, on תמיד ו-off אף פעם, והן גוברות על הכלל
   const ALL = ['easy', 'now', 'hard'], shows = (kid, g, f) => { const p = kid.pins?.[g]; return p ? p === 'on' : (kid.show || ALL).includes(f); };
@@ -283,6 +287,19 @@
     return out;
   }
 
+  // הקושי של טקסט שלם, בדרגות. במשחק גדול קוראים הודעה או שומעים לקוח, ולכן המילה הבודדת לא אומרת כמה זה היה קשה.
+  // המקדמים הותאמו למשפטים שבתוכן: אורך המשפט הארוך, המילה הממוצעת והמילים הקשות. בטקסט קצר די להכיר מילה אחת, ולכן הוא שווה מעט יותר ממנה
+  const LONG = 8, EASIER = 5;
+  function textLevel(ix, t, word) {
+    const all = ix.texts ??= new Map(); let x = all.get(t);
+    if (!x) {
+      if (!ix.easy) { ix.easy = new Map(); for (const it of ix.items.values()) if (it.kind === 'word') { const k = norm(it.en), v = levelOf(ix, it); if (!(ix.easy.get(k) <= v)) ix.easy.set(k, v); } }
+      const get = w => { const l = roots(w).map(q => ix.easy.get(q)).filter(v => v !== undefined); return l.length ? Math.min(...l) : undefined; }, cutUp = l => l.toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g) || [], l = cutUp(t).filter(w => !small(w)).map(get).filter(v => v !== undefined).sort((a, b) => b - a), long = Math.max(0, ...t.split(/[.!?]+/).map(q => cutUp(q).length));
+      all.set(t, x = { n: cutUp(t).length, long, at: l.length ? .9 + 1.02 * long + .07 * l.reduce((a, b) => a + b, 0) / l.length + .81 * l[Math.floor(l.length * .15)] - EASIER : 0 });
+    }
+    return x.n < 3 ? word : Math.max(word, x.long < LONG ? Math.min(x.at, word + 4) : x.at);
+  }
+
   /* ---- ניתוח היומן ---- */
   const saved = new WeakMap(); // מצב הרמה בסוף היומן הקודם. היומן רק גדל, ולכן אחרי כל תשובה מחשבים רק אותה
   const kindOf = id => ({ w: 'word', g: 'sound', s: 'sent', r: 'rule', q: 'quest' })[id[0]];
@@ -290,11 +307,17 @@
     const rec = { r: new Map(), w: new Map(), l: new Map() }, met = new Set(), recent = new Map(), probes = {}, finals = {}, tales = {}, n = { r: 0, w: 0, l: 0 };
     let k = 0, at = -1, now; const lv = {}, par = {}, heat = {}, days = [], old = hist ? null : saved.get(log), from = old && old.ix === ix && old.n <= log.length ? old.n : 0, copy = o => Object.fromEntries(Object.entries(o).map(([i, z]) => [i, { ...z }]));
     if (from) { Object.assign(lv, copy(old.lv)); Object.assign(par, copy(old.par)); Object.assign(heat, old.heat); }
-    const rank = (e, x) => { // תשובה אחת בהערכת הרמה ובדרגת הקושי של המשחק
+    const rank = (e, x, big) => { // תשובה אחת בהערכת הרמה ובדרגת הקושי של המשחק
       const it = ix.items.get(e.i), st = it?.stage ?? (it ? undefined : e.st), z = lv[e.s] ??= (o => o ? newLevel(Math.max(2, o.mean - 5), 12) : newLevel())(['r', 'l', 'w'].map(s => lv[s]).find(z => z?.w >= 4));
       if (Number.isInteger(e.hd) && (GAMES[e.k] || CLASSIC[e.k])) z.win = (z.win ?? .8) + (e.ok - (z.win ?? .8)) * .07, heat[e.k] = Math.max(0, Math.min(4.9, (heat[e.k] ?? startHeat(z)) + (e.ok ? .25 : -1))); // מתייצב סביב שמונה הצלחות מכל עשר
-      if (!st || e.h && e.ok || e.r === 'trial') return; const b = (it ? levelOf(ix, it.stage ? it : { ...it, stage: st }) : lo(ix, st)) + (HARDER[e.k] || 0) + (e.hd || 0) * HARD, w = x ? x.last === e.d ? .15 : .4 : met.has(e.i) ? .3 : 1; // פריט שכבר תורגל, או שהוצג רגע קודם, מלמד פחות על הרמה
-      for (const p of it ? partsOf(e.s, it) : CLASSIC[e.k]?.p ? [e.s + ':' + CLASSIC[e.k].p] : []) weigh(ix, par[p] ??= newLevel(z.mean, 9), b, GUESS[e.k] ?? .25, e.ok, w); weigh(ix, z, b, GUESS[e.k] ?? .25, e.ok, it?.kind === 'rule' ? w * .5 : w); // קושי בדקדוק לבדו לא מפיל את כל המיומנות
+      if (!st && !big || e.h && e.ok || e.r === 'trial' || big && !big.w) return; const word = it ? levelOf(ix, it.stage ? it : { ...it, stage: st }) : st ? lo(ix, st) : 1, b = (big ? Math.min(textLevel(ix, big.t, word), Math.max(word, range(ix, e.k).to)) : word) + (HARDER[e.k] || 0) + (e.hd || 0) * HARD, w = big ? big.w : x ? x.last === e.d ? .15 : .4 : met.has(e.i) ? .3 : 1; // פריט שכבר תורגל, או שהוצג רגע קודם, מלמד פחות על הרמה
+      for (const p of big ? [...(it ? partsOf(e.s, it) : []), ...(it?.kind === 'sent' ? [] : [e.s + ':sent'])] : it ? partsOf(e.s, it) : CLASSIC[e.k]?.p ? [e.s + ':' + CLASSIC[e.k].p] : []) weigh(ix, par[p] ??= newLevel(z.mean, 9), b, GUESS[e.k] ?? .25, e.ok, w); weigh(ix, z, b, GUESS[e.k] ?? .25, e.ok, it?.kind === 'rule' ? w * .5 : w); // קושי בדקדוק לבדו לא מפיל את כל המיומנות
+    };
+    // תשובה במשחק גדול על טקסט באנגלית. היא נרשמת בשורה לכל מילה, ונספרת פעם אחת. טקסט שכבר נקרא היום כמעט לא מלמד
+    const read = new Map(); let lastBig = '';
+    const whole = e => {
+      if (GAMES[e.k] || CLASSIC[e.k]) return; const t = [e.q, e.i?.[0] === 'q' ? e.a : ''].find(v => typeof v === 'string' && !/[֐-׿]/.test(v) && /[a-z]+[^a-z]+[a-z]+[^a-z]+[a-z]+/i.test(v)); if (!t) return;
+      const key = [e.r, e.s, e.at, t, e.ms].join('|'), was = read.get(e.s + t); if (key === lastBig) return { t, w: 0 }; lastBig = key; read.set(e.s + t, e.d); return { t, w: was ? was === e.d ? .15 : .4 : .7 };
     };
     const probe = (s, st) => { const p = probes[s + st]; return !p ? 'open' : p.ok >= T.probeOk * probeOf(st) ? 'known' : p.bad > (T.probe - T.probeOk) * probeOf(st) ? 'learn' : 'open'; };
     for (const e of log) {
@@ -302,7 +325,7 @@
       if (e.k === 'meet') { met.add(e.i); continue; }
       if (e.k === 'read') { tales[e.i] = e.t; continue; }
       if (typeof e.ok !== 'boolean' || !rec[e.s]) continue;
-      k++; n[e.s]++; if (at >= from) rank(e, rec[e.s].get(e.i));
+      k++; n[e.s]++; const big = whole(e); if (at >= from) rank(e, rec[e.s].get(e.i), big);
       if (e.f) { const f = (finals[e.s + e.st] ??= {}); const g = (f[e.r] ??= { ok: 0, n: 0, of: e.f }); g.n++; if (e.ok) g.ok++; continue; }
       const m = rec[e.s]; let x = m.get(e.i); const z = recent.get(e.i) || []; z.push(e.ok); recent.set(e.i, z.slice(-5));
       if (!x) m.set(e.i, x = { id: e.i, n: 0, ok: 0, bad: 0, days: new Set(), games: new Set(), last20: [], conf: {}, level: 0 });
@@ -651,7 +674,7 @@
   function seek(cx, g, seen) {
     const { ix, an, kid } = cx, s = GAMES[g]?.s, z = an.lv[s]; if (an.fix || cx.up || !SEEK.includes(g) || focusOf(kid).some(p => ix.sources[p])) return null;
     const top = z ? z.mean : (o => o ? Math.max(2, o.mean - 5) : 10)(['r', 'l', 'w'].map(x => an.lv[x]).find(x => x?.w >= 4)), at = stageAt(ix, top - 1);
-    if (z && z.w >= 4 && top < 5 || z && z.w >= 8 && !(z.sd > 6 && at > an.stage[s].n)) return null;
+    if (z && z.w >= 4 && top < 5 || z && z.w >= 8 && !(z.sd > 6 && (!z.firm || at > an.stage[s].n))) return null; // כל עוד לא ידוע איפה הילד ממשיכים לחפש, גם אחרי היסטוריה ארוכה של הצלחות קלות
     for (const st of [at, at - 1, at + 1, at - 2, at + 2]) {
       const S = ix.stages[st - 1]; if (!S) continue; const l = (['mean', 'echo', 'sent'].includes(g) ? S.sents : S.core).filter(i => !seen.has(i) && i[0] !== 'r' && can(ix.items.get(i), g)); if (!l.length) continue;
       const fresh = l.filter(i => !an.rec[s].has(i)), far = i => Math.abs(levelOf(ix, ix.items.get(i)) - top + 1), id = mix(mix(fresh.length ? fresh : l).sort((a, b) => far(a) - far(b)).slice(0, 12))[0]; seen.add(id); return ix.items.get(id);
@@ -692,5 +715,5 @@
       if (ids.length) out[s] = { of: ids.length, done: ids.filter(i => an.rec[s].get(i)?.done).length, seen: ids.filter(i => an.rec[s].has(i)).length };
     } return out;
   }
-  return { CLASSIC, classics, bank, quiz, level, reach, range, fit, visible, reachUp, weak, partOf, partStage, PARTS, repair, levelOf, heatOf, seek, stageAt, canDo, bandOf, GAMES, gameOf, nameGame, stateOf, roots, SKILLS, T, wordId, words, suggest, typed, parse, index, analyze, pick, pool, open, best, ask, pairs, cards, known, sorts, round, cross, final, talesFor, hard, packProgress, others, mix, uniq, plain, norm, focusOf, examOf, live, cut, forms, blanks, textWords, glossary, urge, status, can, near };
+  return { bigs: () => Object.keys(BIG), CLASSIC, classics, bank, quiz, level, reach, range, textLevel, fit, visible, reachUp, weak, partOf, partStage, PARTS, repair, levelOf, heatOf, seek, stageAt, canDo, bandOf, GAMES, gameOf, nameGame, stateOf, roots, SKILLS, T, wordId, words, suggest, typed, parse, index, analyze, pick, pool, open, best, ask, pairs, cards, known, sorts, round, cross, final, talesFor, hard, packProgress, others, mix, uniq, plain, norm, focusOf, examOf, live, cut, forms, blanks, textWords, glossary, urge, status, can, near };
 });
