@@ -4,6 +4,7 @@ Electron 45.8.2, MIT. See LICENSE and LICENSES.chromium.html in the program fold
 Fluent Emoji pictures, (c) Microsoft Corporation, MIT. See fluent-emoji.txt. https://github.com/microsoft/fluentui-emoji
 Fredoka font, SIL Open Font License 1.1. See fredoka.txt. https://github.com/hafontia/Fredoka-One
 sherpa-onnx 1.13.8, Apache License 2.0. See apache-2.0.txt. https://github.com/k2-fsa/sherpa-onnx
+English word list for the letter games: SCOWL, (c) 2000-2016 Kevin Atkinson and others. See scowl.txt. http://wordlist.aspell.net
 fflate, MIT. See fflate.txt. https://github.com/101arrowz/fflate
 espeak-ng and its language data, GNU GPL v3. https://github.com/espeak-ng/espeak-ng (source code is available there)
 
