@@ -1,9 +1,9 @@
 // כללי המשחק, בלי מסך. רץ גם בבדיקות
 (root => {
   'use strict';
-  const ORDER = [...'mapt' + 'sunhlog'], WORDS = { map: 'map', tap: 'tap', mat: 'mat', sun: 'sun', nut: 'nut', man: 'man', ant: 'ant', pan: 'pan', hut: 'hut', hat: 'hat', log: 'log', pot: 'pot', lamp: 'lamp', mug: 'mug' };
-  const KEY = { m: 'map', a: 'ant', p: 'pan', t: 'tap', s: 'sun', u: 'umbrella', n: 'nut', h: 'hat', l: 'lamp', o: 'octopus', g: 'gift' }; // מילה שנשמעת אחרי שם האות
-  const NEAR = ['mn', 'nh', 'un', 'uh', 'hm', 'ao', 'ag', 'og', 'lt', 'pg']; // אותיות דומות למראה או לצליל. לא נפגשות זו מול זו עד ששתיהן מוכרות
+  const LAND = 'maptsunhlog', NEW = { river: 'edri', cave: 'bckw', city: 'fxjvyzq' }, ORDER = [...LAND + 'edri' + 'bckw' + 'fxjvyzq'], WORDS = { map: 'map', tap: 'tap', mat: 'mat', sun: 'sun', nut: 'nut', man: 'man', ant: 'ant', pan: 'pan', hut: 'hut', hat: 'hat', log: 'log', pot: 'pot', lamp: 'lamp', mug: 'mug', ...Object.fromEntries('net pig dog egg pen tent nest ring drum red hen ten bat cat cup cap bag bell bed rock duck web milk crab bug key book clock fox box flag fish frog sock six fan jam axe kite'.split(' ').map(w => [w, w])) };
+  const KEY = { m: 'map', a: 'ant', p: 'pan', t: 'tap', s: 'sun', u: 'umbrella', n: 'nut', h: 'hat', l: 'lamp', o: 'octopus', g: 'gift', e: 'egg', d: 'dog', r: 'ring', i: 'ink', b: 'bell', c: 'cat', k: 'key', w: 'web', f: 'fox', x: 'box', j: 'jam', v: 'violin', y: 'yarn', z: 'zebra', q: 'question' }; // מילה שנשמעת אחרי שם האות
+  const NEAR = ['mn', 'nh', 'un', 'uh', 'hm', 'ao', 'ag', 'og', 'lt', 'pg', 'bd', 'bp', 'dp', 'dq', 'pq', 'bq', 'gq', 'ec', 'co', 'oe', 'il', 'it', 'ij', 'ft', 'fj', 'rn', 'vu', 'vy', 'vw', 'wm', 'kx', 'sz', 'xz', 'gj', 'cg', 'ck', 'yj', 'gy', 'uy']; // אותיות דומות למראה או לצליל. לא נפגשות זו מול זו עד ששתיהן מוכרות
   const RES = ['wood', 'stone', 'food', 'gold'], MAX = 6, FIRM = 3;
   // מבנים: מחיר, מה הם נותנים, ואיזה מבנה צריך קודם
   const BUILD = {
@@ -20,17 +20,17 @@
     { do: 'build', b: ['saw'] }, { do: 'firm' }, { do: 'seal', l: 'u', at: 'tower' }, { do: 'seal', l: 'n', at: 'tower' }, { do: 'call', at: 'tower', n: 4 }, { do: 'word', w: 'sun', at: 'tower' }, { do: 'word', w: 'man', at: 'in' },
     { do: 'build', b: ['mill', 'crane'], n: 1 }, { do: 'firm' }, { do: 'seal', l: 'h', at: 'huta' }, { do: 'call', at: 'huta', n: 4 }, { do: 'word', w: 'hut', at: 'huta' }, { do: 'build', b: ['mill', 'crane', 'hutb', 'hutc'], n: 2 },
     { do: 'firm' }, { do: 'seal', l: 'l', at: 'saw' }, { do: 'seal', l: 'o', at: 'saw' }, { do: 'call', at: 'saw', n: 4 }, { do: 'seal', l: 'g', at: 'saw' }, { do: 'call', at: 'saw', n: 4 }, { do: 'word', w: 'log', at: 'saw' },
-    { do: 'build', b: ['arch', 'mill', 'crane', 'hutb', 'hutc'], n: 5 }, { do: 'firm' }, { do: 'tale' }, { do: 'build', b: ['bridge', 'tower'], n: 2 }, { do: 'firm' }, { do: 'word', w: 'lamp', at: 'tower' }, { do: 'free' }
+    { do: 'build', b: ['arch', 'mill', 'crane', 'hutb', 'hutc'], n: 5 }, { do: 'firm' }, { do: 'tale' }, { do: 'build', b: ['bridge', 'tower'], n: 2 }, { do: 'firm' }, { do: 'word', w: 'lamp', at: 'tower' }, { do: 'area', a: 'river' }, { do: 'area', a: 'cave' }, { do: 'area', a: 'city' }, { do: 'free' }
   ];
   const HOME = ['huta', 'hutb', 'hutc'];
-  const fresh = () => ({ v: 1, step: 0, res: { wood: 0, stone: 0, food: 0, gold: 0 }, L: {}, W: {}, built: [], turn: 0, day: '', last: '', done: 0 });
+  const fresh = () => ({ v: 1, step: 0, res: { wood: 0, stone: 0, food: 0, gold: 0 }, L: {}, W: {}, built: [], turn: 0, day: '', last: '', done: 0, area: { river: 0, cave: 0, city: 0 } });
   const known = st => ORDER.filter(l => st.L[l]), firm = (st, l) => (st.L[l]?.s || 0) >= FIRM;
   const words = st => Object.keys(WORDS).filter(w => [...w].every(c => st.L[c]));
   function load(x) { // כל שדה נבדק, שמירה לא תקינה לא מפילה את המשחק
     const st = fresh(), n = (v, m) => Number.isSafeInteger(v) && v >= 0 ? Math.min(v, m) : 0; if (!x || x.v !== 1) return st;
     st.step = n(x.step, STORY.length - 1); for (const r of RES) st.res[r] = n(x.res?.[r], 999); for (const l of ORDER) if (x.L?.[l]) st.L[l] = { s: n(x.L[l].s, MAX), n: n(x.L[l].n, 1e6), t: n(x.L[l].t, 1e7), k: n(x.L[l].k, 1e6) };
     for (const w of Object.keys(WORDS)) if (x.W?.[w]) st.W[w] = { s: n(x.W[w].s, MAX), n: n(x.W[w].n, 1e6), t: n(x.W[w].t, 1e7) };
-    st.built = (Array.isArray(x.built) ? x.built : []).filter((b, i, a) => (BUILD[b] || b === 'tap') && a.indexOf(b) === i); st.turn = n(x.turn, 1e7); st.done = n(x.done, 1e6); st.day = typeof x.day === 'string' ? x.day.slice(0, 10) : ''; st.last = ORDER.includes(x.last) ? x.last : ''; return st;
+    st.built = (Array.isArray(x.built) ? x.built : []).filter((b, i, a) => (BUILD[b] || b === 'tap') && a.indexOf(b) === i); st.turn = n(x.turn, 1e7); st.done = n(x.done, 1e6); st.day = typeof x.day === 'string' ? x.day.slice(0, 10) : ''; st.last = ORDER.includes(x.last) ? x.last : ''; for (const a of Object.keys(NEW)) st.area[a] = n(x.area?.[a], 99); return st;
   }
   const meet = (st, l) => { st.L[l] ||= { s: 0, n: 0, t: st.turn, k: 0 }; };
   function mark(st, l, ok, help) { // תשובה על אות. הצלחה אחרי עזרה לא מקדמת
@@ -56,6 +56,6 @@
   const passed = st => { const s = step(st); if (s.do === 'firm') return !weak(st).length; if (s.do === 'build') return s.b.filter(b => st.built.includes(b)).length >= (s.n || 1); return false; };
   const forward = st => { if (st.step < STORY.length - 1) st.step++; while (passed(st) && st.step < STORY.length - 1) st.step++; };
   const has = (st, w) => { const i = STORY.findIndex(s => s.do === 'word' && s.w === w); return st.step > i; }; // האם המילה הזאת כבר שינתה את העולם
-  root.K = { ORDER, WORDS, KEY, RES, BUILD, STORY, HOME, FIRM, fresh, load, known, firm, words, meet, mark, markWord, next, others, nextWord, otherWords, weak, can, lacks, pay, rate, step, open, passed, forward, has, near };
+  root.K = { NEW, ORDER, WORDS, KEY, RES, BUILD, STORY, HOME, FIRM, fresh, load, known, firm, words, meet, mark, markWord, next, others, nextWord, otherWords, weak, can, lacks, pay, rate, step, open, passed, forward, has, near };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.K;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
