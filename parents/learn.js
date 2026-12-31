@@ -39,7 +39,7 @@
   // plus: משחק שמוסיף תרגול, בלי להוסיף דרישה למה שנחשב נרכש. hard: טעות מקרבת את החזרה הבאה, ולא מבטלת מה שנרכש. as: אותו סוג משימה כמו משחק אחר
   const SKILLS = { r: 'קריאה', w: 'כתיבה', l: 'שמיעה' };
   // ספים של תוכנית הלימוד הבסיסית. נקודת פתיחה, לכיוון לפי נתונים אמיתיים
-  const T = { days: 3, games: 2, backDays: 2, softDays: 2, ruleLast: 20, ruleMin: 12, ruleOk: .8, probe: 10, probeOk: 9, gaps: [1, 3, 7, 16, 35, 60], perDay: 20, round: 8, active: 14 };
+  const T = { most: 400, days: 3, games: 2, backDays: 2, softDays: 2, ruleLast: 20, ruleMin: 12, ruleOk: .8, probe: 10, probeOk: 9, gaps: [1, 3, 7, 16, 35, 60], perDay: 20, round: 8, active: 14 };
 
   const probeOf = st => st > 4 ? 2 : 1; // בשלבים הגדולים בודקים פי שניים פריטים לפני שמוותרים על שלב
   const norm = s => String(s).toLowerCase().replace(/[\[\]“”"]/g, '').replace(/\s+/g, ' ').trim();
@@ -355,7 +355,7 @@
         if (st.n < place) continue; // הרמה כבר מעל השלב הזה
         const m = rec[s], can = st.core.filter(i => fits(ix.items.get(i), s)), got = can.filter(i => m.get(i)?.done).length;
         const rules = s === 'r' ? st.rules : [], rulesOk = rules.every(i => m.get(i)?.ever);
-        const need = Math.ceil(can.length * st.pass), full = got >= need && rulesOk;
+        const need = Math.ceil(Math.min(can.length * st.pass, T.most)), full = got >= need && rulesOk;
         const passed = Object.values(finals[s + st.n] || {}).some(f => f.n >= f.of && f.ok / f.n >= st.pass);
         const known = probe(s, st.n) === 'known';
         if ((known && (rulesOk || beyond(s) > st.n)) || passed) continue; // שלב שעברו נשאר מאחור גם כשמילים ממנו נשכחו, והן חוזרות לתרגול.
