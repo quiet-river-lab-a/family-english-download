@@ -42,7 +42,7 @@ const Classic = (() => {
   /* ---- לוח האותיות ---- */
   function board() {
     const h = G.h, [size, n, min, max] = [[4, 4, 3, 4], [4, 5, 3, 5], [4, 6, 3, 6], [5, 7, 4, 7], [5, 8, 4, 9]][h], src = Learn.bank(me.cx, { min, max, ok: i => Z.okWord(i.en) }), b = Z.board(src, n, size); if (!b || b.words.length < 3) return home();
-    Object.assign(G, { b, path: [], more: new Set(), t0: Date.now(), key: c => boardKey(c), enter: boardTry, tap: (v, x) => v === 'go' ? boardTry() : v === 'end' ? boardEnd() : v === 'he' ? 0 : boardHint(+v, x) }); G.items = b.words;
+    Object.assign(G, { b, path: [], miss: [], more: new Set(), t0: Date.now(), key: c => boardKey(c), enter: boardTry, tap: (v, x) => v === 'go' ? boardTry() : v === 'end' ? boardEnd() : v === 'he' ? 0 : boardHint(+v, x) }); G.items = b.words;
     G.bar = () => `<div class="floor" id="bfound"></div>`;
     shell(`<h2>אילו מילים מסתתרות כאן?</h2><div class="duo"><div><div class="lets" style="--n:${size}">${b.cells.map((c, i) => `<button data-i="${i}">${c}</button>`).join('')}<svg viewBox="0 0 ${size} ${size}" aria-hidden="true"><polyline/></svg></div><p class="built en" id="built"></p></div><div class="side"><div class="finds">${b.words.map((w, i) => { const c = clue(w.it, h); return `<button data-a="cl" data-v="${i}"><span>${c.t}</span><em class="en">${h < 1 ? w.w[0] + ' _'.repeat(w.w.length - 1) : '_ '.repeat(w.w.length).trim()}</em></button>`; }).join('')}</div><div class="acts">${btn('go', 'זאת מילה!', 'main')}${btn('end', 'סיימתי')}</div></div></div>${say}`, G.bar()); boardBar(); drag();
   }
@@ -57,9 +57,9 @@ const Classic = (() => {
   }
   function boardKey(c) { const w = (G.free || word()), t = c === 'back' ? w.slice(0, -1) : (w + c).slice(0, 12); G.path = Z.trace(G.b.cells, G.b.size, t) || []; G.free = t && !G.path.length ? t : ''; if (!t) G.path = []; draw(); }
   function boardTry() {
-    const w = G.free || word(), f = G.free; G.free = ''; if (!w) return; const p = G.path; G.path = []; draw(); if (f) return sayIt('האותיות האלה לא מחוברות בלוח'); const k = G.b.words.findIndex(x => x.w === w && !x.ok);
-    if (k >= 0) { const x = G.b.words[k]; x.ok = 1; const e = $$('.finds button')[k]; e.classList.add('done'); e.querySelector('em').textContent = w; if (!clue(x.it, G.h).he) e.querySelector('span').innerHTML = `<b>${esc(x.it.he)}</b>`; flashCells(p); note1({ g: 'board', it: x.it, hd: G.hd }, !x.help, x.help ? ['?'] : [], x.help); sayIt(name(x.it)); speak(x.it); boardBar(); if (G.b.words.every(z => z.ok)) later(() => done('מצאת הכול!', `כל ${G.b.words.length} המילים נמצאו${G.more.size ? `, ועוד ${G.more.size} מילות בונוס` : ''}`), 1900); return; }
-    if (w.length < 3) return sayIt('צריך לפחות שלוש אותיות'); if (G.more.has(w) || G.b.words.some(x => x.w === w)) return sayIt('את זאת כבר מצאת'); if (!Z.isWord(w)) return sayIt('לא מכיר מילה כזאת');
+    const w = G.free || word(), f = G.free; G.free = ''; if (!w) return; const p = G.path; G.path = []; draw(); if (f) { if (f.length > 2) G.miss.push(f); return sayIt('האותיות האלה לא מחוברות בלוח'); } const k = G.b.words.findIndex(x => x.w === w && !x.ok);
+    if (k >= 0) { const x = G.b.words[k]; x.ok = 1; const e = $$('.finds button')[k]; e.classList.add('done'); e.querySelector('em').textContent = w; if (!clue(x.it, G.h).he) e.querySelector('span').innerHTML = `<b>${esc(x.it.he)}</b>`; flashCells(p); note1({ g: 'board', it: x.it, hd: G.hd }, !x.help, x.help ? ['?'] : G.miss, x.help); G.miss = []; sayIt(name(x.it)); speak(x.it); boardBar(); if (G.b.words.every(z => z.ok)) later(() => done('מצאת הכול!', `כל ${G.b.words.length} המילים נמצאו${G.more.size ? `, ועוד ${G.more.size} מילות בונוס` : ''}`), 1900); return; }
+    if (w.length < 3) return sayIt('צריך לפחות שלוש אותיות'); if (G.more.has(w) || G.b.words.some(x => x.w === w)) return sayIt('את זאת כבר מצאת'); if (!Z.isWord(w)) { G.miss.push(w); return sayIt('לא מכיר מילה כזאת'); }
     G.more.add(w); flashCells(p); const it = me.ix.word(w); sayIt(`${en(w)} ${it ? esc(it.he) : ''}, מילת בונוס!`); extra('board', it, w); boardBar();
   }
   function flashCells(p) { p.forEach(i => { const e = $$('.lets button')[i]; e.classList.add('hit'); setTimeout(() => e.classList.remove('hit'), 700); }); }
@@ -94,14 +94,14 @@ const Classic = (() => {
   function clear(l) { l.forEach(x => { x.e.classList.add('gone'); x.e.removeAttribute('data-a'); const e = x.e; setTimeout(() => e.remove(), 350); G.cols[x.col].splice(G.cols[x.col].indexOf(x), 1); }); G.sel = []; all().forEach(x => x.e.style.setProperty('--t', '.35s')); settle(); }
   function fallTry() {
     const w = G.sel.map(l => l.c).join(''); if (!w) return;
-    if (w === G.it.en) { const it = G.it; note1({ g: 'fall', it, hd: G.hd }, !G.help, G.help ? ['?'] : [], G.help); clear([...G.sel, ...G.cols.map(k => k[0]).filter(l => l && !G.sel.includes(l))]); $$('#fd i')[G.won1++].classList.add('on'); sayIt(name(it)); speak(it); G.pace *= .96; if (G.won1 >= G.goal) { clearInterval(G.tick); G.key = G.tap = G.enter = null; return later(() => done('השמש יצאה!', `כל ${G.goal} המילים נתפסו${G.more ? `, ועוד ${G.more} בונוס` : ''}`), 1800); } G.i++; return fallAim(); }
+    if (w === G.it.en) { const it = G.it; note1({ g: 'fall', it, hd: G.hd }, !G.help, G.help ? ['?'] : G.miss || [], G.help); G.miss = []; clear([...G.sel, ...G.cols.map(k => k[0]).filter(l => l && !G.sel.includes(l))]); $$('#fd i')[G.won1++].classList.add('on'); sayIt(name(it)); speak(it); G.pace *= .96; if (G.won1 >= G.goal) { clearInterval(G.tick); G.key = G.tap = G.enter = null; return later(() => done('השמש יצאה!', `כל ${G.goal} המילים נתפסו${G.more ? `, ועוד ${G.more} בונוס` : ''}`), 1800); } G.i++; return fallAim(); }
     if (w.length > 2 && Z.isWord(w)) { G.more++; const it = me.ix.word(w); clear(G.sel); sayIt(`${en(w)} ${it ? esc(it.he) : ''}, בונוס!`); extra('fall', it, w); return fallDraw(); }
-    bump($('#built')); G.sel = []; fallDraw(); sayIt(w.length < 3 ? 'צריך לפחות שלוש אותיות' : 'לא מכיר מילה כזאת');
+    if (w.length > 2) (G.miss ||= []).push(w); bump($('#built')); G.sel = []; fallDraw(); sayIt(w.length < 3 ? 'צריך לפחות שלוש אותיות' : 'לא מכיר מילה כזאת');
   }
   function fallHint() { // האות הבאה של המילה. אם היא עוד לא בלוח, היא יורדת מיד
     G.help = 1; if (!clue(G.it, G.h).he) $('#ch').innerHTML = `<b>${esc(G.it.he)}</b>`; const w = G.it.en; let n = 0; while (n < G.sel.length && G.sel[n].c === w[n]) n++; G.sel = G.sel.slice(0, n); let l = all().find(x => x.c === w[n] && !G.sel.includes(x)); if (!l) { const c = G.cols.map((k, i) => [k.length, i]).sort((a, b) => a[0] - b[0])[0][1]; letter(c); l = G.cols[c].at(-1); l.c = w[n]; l.e.textContent = w[n]; } G.sel.push(l); fallDraw(); auto();
   }
-  function fallSkip() { note1({ g: 'fall', it: G.it, hd: G.hd }, false, []); sayIt(name(G.it)); G.sel = []; G.i++; if (G.items.length <= G.i) G.items.push(...Learn.mix(G.items)); fallAim(); }
+  function fallSkip() { note1({ g: 'fall', it: G.it, hd: G.hd }, false, G.miss || []); G.miss = []; sayIt(name(G.it)); G.sel = []; G.i++; if (G.items.length <= G.i) G.items.push(...Learn.mix(G.items)); fallAim(); }
 
   /* ---- סולם המילים ---- */
   function ladder() {
@@ -119,7 +119,7 @@ const Classic = (() => {
   }
   function rungKey(c) {
     if (G.over) return; if (c === 'back') return G.open ? rungBack() : 0; const w = G.went.at(-1); if (G.at < 0) { sayIt('קודם לוחצים על האות שרוצים להחליף'); return bump($('.rungs .now')); } if (w[G.at] === c) return; const v = w.slice(0, G.at) + c + w.slice(G.at + 1);
-    if (G.open) { if (!Z.isWord(v)) { bump($('.rungs .now')); return sayIt(`${en(v)} היא לא מילה`); } if (G.went.includes(v)) return sayIt('במילה הזאת כבר היינו'); return rungUp(v); }
+    if (G.open) { if (!Z.isWord(v)) { G.x.push(v); bump($('.rungs .now')); return sayIt(`${en(v)} היא לא מילה`); } if (G.went.includes(v)) return sayIt('במילה הזאת כבר היינו'); return rungUp(v); }
     const it = G.path[G.went.length]; if (v === it.en) return rungUp(v, it); G.x.push(v); bump($('.rungs .now')); sayIt(Z.isWord(v) ? `${en(v)} היא מילה, אבל לא זאת שברמז` : 'עוד לא, אפשר לנסות שוב');
   }
   function rungUp(v, it = me.ix.word(v)) {

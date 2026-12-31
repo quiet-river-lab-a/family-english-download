@@ -216,24 +216,36 @@
   const stageAt = (ix, v) => { let n = ix.stages.length; while (n > 1 && v < lo(ix, n)) n--; return n; };
   const levelOf = (ix, it) => it.at ?? lo(ix, it.stage); // הקושי של פריט, בדרגות
   // לכל משחק: סיכוי להצליח בניחוש, וכמה הוא קשה יותר מזיהוי של אותה מילה. HARD: כמה נקודות מוסיפה כל דרגת קושי
-  const GUESS = { pop: .2, pairs: .3, sort: .33, fix: .15, spell: .1, sent: .1, echo: .05, type: .02, cross: .05, story: .3, tale: .3, city: .3, gate: .35, code: .2, subs: .1, board: .1, fall: .05, ladder: .15 }, HARDER = { miss: -2, type: 3, cross: 2, gap: 1, echo: 2, dict: 1, fix: 2, story: 1, tale: 2, code: 2, board: 1, fall: 2, ladder: 1 }, HARD = 1.5, FLAT = 4;
+  const GUESS = { kingdom: .65, gap: .35, pop: .2, pairs: .45, sort: .33, fix: .15, spell: .1, sent: .1, echo: .05, type: .02, cross: .05, story: .3, tale: .3, city: .3, gate: .35, code: .2, subs: .1, board: .1, fall: .05, ladder: .15 }, HARDER = { miss: -2, type: 3, cross: 2, gap: 1, echo: 2, dict: 1, fix: 2, story: 1, tale: 2, code: 2, board: 1, fall: 2, ladder: 1 }, HARD = 1.5, FLAT = 4;
   const SIG = Float64Array.from({ length: 401 }, (_, i) => 1 / (1 + Math.exp(-(i / 2 - 100) / FLAT))), sig = d => SIG[Math.max(0, Math.min(400, Math.round(d * 2) + 200))];
   // ההערכה היא התפלגות על פני הסולם, אחת לכל מיומנות. תשובה על פריט קשה מהרמה מזיזה הרבה, ועל פריט קל כמעט לא
   const LOW = -14, SPAN = MAX - LOW + 1; // ההערכה עצמה יורדת גם מתחת לאחת, למי שעוד לא מכיר את האותיות. המספר שמוצג לא
   const spread = (m, sd) => { const p = new Float64Array(SPAN); let t = 0; for (let i = 0; i < SPAN; i++) t += p[i] = Math.exp(-((i + LOW - m) ** 2) / (2 * sd * sd)) + .12; for (let i = 0; i < SPAN; i++) p[i] /= t; return p; };
   const gauge = z => { let m = 0, q = 0; for (let i = 0; i < SPAN; i++) { const v = i + LOW; m += v * z.p[i]; q += v * v * z.p[i]; } z.mean = m; z.sd = Math.sqrt(Math.max(0, q - m * m)); return z; };
+  const LUCK = ['board', 'fall']; // מילת בונוס שנמצאה בדרך, בלי רמז ובלי דרגת קושי, יכולה להיות מקרית, ולכן לא משנה את הדרגה
   const newLevel = (m = 15, sd = 18) => gauge({ p: spread(m, sd), w: 0, shown: 0, place: 0 });
+  // tries: כמה ניסיונות נכשלו לפני ההצלחה. מי שהגיע לתשובה אחרי כמה ניסיונות יכול היה להגיע אליה גם במקרה, ולכן היא מלמדת פחות
+  const QUANT = .2, chance = (g, ok, tries) => ok && tries ? Math.min(.9, g + .2 * tries) : g;
   function weigh(ix, z, b, guess, ok, w) {
     const p = z.p, a = .12 * w, q = new Float64Array(SPAN); let t = 0; // הרמה עצמה משתנה עם הזמן, ולכן כל תשובה גם מרחיבה מעט את ההתפלגות
     for (let i = 0; i < SPAN; i++) { const x = guess + (1 - guess) * sig(i + LOW - b), y = ok ? x * .97 : 1 - x * .97, was = p[i] * (1 - 2 * a) + a * (p[i ? i - 1 : 0] + p[i < SPAN - 1 ? i + 1 : i]); t += q[i] = was * (w === 1 ? y : y ** w); }
     for (let i = 0; i < SPAN; i++) q[i] /= t; z.p = q; z.w += w; gauge(z);
-    // המספר שמוצג: רק כשיש מספיק תשובות. עולה מיד, ויורד לאט ורק אחרי פער ברור
-    // מי שענה כמעט הכול נכון על חומר קל נמצא מעליו, אבל לא ידוע בכמה: מקבל ציון זהיר, והשאלות הבאות מטפסות עד שברור
-    const sure = z.mean - Math.max(0, z.sd - 7); if (z.w >= 6 && z.sd < 7) z.firm = 1;
-    // firm: ידוע איפה הילד. לפני זה המספר הוא "לפחות", ומשתנה חופשי לשני הכיוונים
-    if (!z.firm) { if (z.w >= 5) z.shown = Math.max(1, Math.floor(sure)); } else if (!z.shown) z.shown = Math.max(1, Math.floor(sure)); else if (sure >= z.shown + 1) z.shown = Math.floor(sure); else if (z.mean < Math.floor(z.shown) - 3) z.shown = Math.max(1, z.shown - .25);
+    if (z.w >= 6 && z.sd < 7) z.firm = 1; // ידוע איפה הילד
     // השלב שממנו באות השאלות: קופץ גם כמה שלבים יחד כשברור שהילד מעליהם, ויורד כשברור שהוא מתחתיהם. מעט מתחת לגבול, כי שם מצליחים בערך בשמונה מכל עשר
     if (z.w >= 4) { const up = stageAt(ix, z.mean - 2.5 - .5 * z.sd), down = stageAt(ix, z.mean - 1); if (up > z.place) z.place = up; else if (down < z.place) z.place = down; }
+  }
+  // הדרגה שמוצגת. ההערכה שמעל קובעת אילו שאלות באות, והדרגה עצמה עולה רק על שליטה: סדרה כמעט מושלמת של פריטים שונים, קשים מהדרגה, שהצליחו בהם לראשונה ובניסיון הראשון.
+  // לכן חזרה על מה שכבר ידוע לא מעלה, גם לא במשחק אחר, וגם הצלחה בדברים קלים לא. ילד חזק עולה כמה דרגות יחד, עד הקושי שהוכיח
+  const WINDOW = 11, SERIES = 10; // עשר מתוך אחת עשרה
+  function climb(z, b, ok, fresh, luck, clean) { // fresh: ראו analyze. clean: בלי ניסיונות כושלים
+    const low = () => { let t = 0; for (let i = 0; i < SPAN; i++) if ((t += z.p[i]) >= QUANT) return i + LOW; }, sure = z.sd < 7 ? z.mean : Math.min(z.mean - (z.sd - 7), low());
+    if (z.shown) { if (!z.firm) z.shown = Math.max(1, Math.min(z.shown, Math.floor(sure))); else if (!ok && z.mean < Math.floor(z.shown) - 3) z.shown = Math.max(1, z.shown - .25); }
+    if (fresh && (!ok || clean) && b >= Math.floor(z.shown) + 1) z.set = [...(z.set || []), { b, v: ok ? Math.max(SERIES / WINDOW, Math.min(1, (1 - luck) / .75)) : 0 }].slice(-WINDOW), z.long = [...(z.long || []), ok ? 1 : 0].slice(-2 * WINDOW); else if (z.shown) return;
+    const l = z.set || [], yes = l.filter(q => q.v).map(q => q.b).sort((a, q) => a - q), no = l.filter(q => !q.v).map(q => q.b).sort((a, q) => a - q), half = yes[yes.length >> 1] || 1;
+    if (!z.shown) { if (z.w >= 6) { z.shown = yes.length > 3 && yes.length / l.length >= .6 ? Math.max(1, Math.floor(Math.min(sure, half))) : 1; z.set = []; } return; } // המספר הראשון: לא יותר מהקושי של מה שהצליח
+    if (!ok || l.reduce((a, q) => a + q.v, 0) < SERIES - .01 || z.long.reduce((a, v) => a + v, 0) / z.long.length < .75) return; // long: סדרה טובה אחת אחרי הרבה טעויות היא מזל
+    const top = Math.min(sure, yes[yes.length - 4], no.length > 1 ? no[1] - 2 : MAX), gap = Math.floor(top) - Math.floor(z.shown); if (gap < 1) return; // עד טעות אחת בקושי שאליו עולים
+    z.shown = Math.floor(z.shown) + (gap < 5 ? 1 : gap); z.set = [];
   }
   const startHeat = z => z?.w >= 4 ? Math.max(0, Math.min(2, (z.mean - 15) / 15)) : 0; // דרגת הקושי הראשונה במשחק שעוד לא שוחק
   const heatOf = (cx, g) => Math.floor(cx.an?.heat?.[g] ?? startHeat(cx.an?.lv?.[(GAMES[g] || CLASSIC[g])?.s]));
@@ -269,7 +281,7 @@
     const l = games.map(g => [g, fit(cx, g)]), on = l.filter(([g, f]) => shows(cx.kid, g, f)); const now = l.filter(x => x[1] === 'now');
     return { games: (on.length ? on : now.length ? now : l).map(x => x[0]), empty: !on.length };
   }
-  const levelNow = (z, st, ix, s) => !z.shown ? 0 : Math.min(reach(ix, s), Math.round(Math.max(z.shown, st.all ? lo(ix, ix.stages.length + 1) : lo(ix, st.n) + st.part * (lo(ix, st.n + 1) - lo(ix, st.n)) * .9))); // מי שרכש את רוב השלב בלמידה נמצא בסופו
+  const levelNow = (z, ix, s) => !z.shown ? 0 : Math.min(reach(ix, s), Math.floor(z.shown));
 
   /* ---- פרמטרים ונקודות תורפה ---- */
   // בתוך כל מיומנות נמדדים בנפרד: אותיות, מילים, משפטים, דקדוק וטקסטים. ובדקדוק גם כל משפחה של כללים
@@ -305,33 +317,36 @@
   const saved = new WeakMap(); // מצב הרמה בסוף היומן הקודם. היומן רק גדל, ולכן אחרי כל תשובה מחשבים רק אותה
   const kindOf = id => ({ w: 'word', g: 'sound', s: 'sent', r: 'rule', q: 'quest' })[id[0]];
   function analyze(log, ix, { fix, hist } = {}) { // fix: שלב קבוע, לניסיון של ההורה. hist: גם הציון בסוף כל יום
-    const rec = { r: new Map(), w: new Map(), l: new Map() }, met = new Set(), recent = new Map(), probes = {}, finals = {}, tales = {}, n = { r: 0, w: 0, l: 0 };
+    const rec = { r: new Map(), w: new Map(), l: new Map() }, met = new Map(), recent = new Map(), probes = {}, finals = {}, tales = {}, n = { r: 0, w: 0, l: 0 };
     let k = 0, at = -1, now; const lv = {}, par = {}, heat = {}, days = [], old = hist ? null : saved.get(log), from = old && old.ix === ix && old.n <= log.length ? old.n : 0, copy = o => Object.fromEntries(Object.entries(o).map(([i, z]) => [i, { ...z }]));
     if (from) { Object.assign(lv, copy(old.lv)); Object.assign(par, copy(old.par)); Object.assign(heat, old.heat); }
-    const rank = (e, x, big) => { // תשובה אחת בהערכת הרמה ובדרגת הקושי של המשחק
+    const rank = (e, x, big, fresh) => { // תשובה אחת בהערכת הרמה ובדרגת הקושי של המשחק
       const it = ix.items.get(e.i), st = it?.stage ?? (it ? undefined : e.st), z = lv[e.s] ??= (o => o ? newLevel(Math.max(2, o.mean - 5), 12) : newLevel())(['r', 'l', 'w'].map(s => lv[s]).find(z => z?.w >= 4));
       if (Number.isInteger(e.hd) && (GAMES[e.k] || CLASSIC[e.k])) z.win = (z.win ?? .8) + (e.ok - (z.win ?? .8)) * .07, heat[e.k] = Math.max(0, Math.min(4.9, (heat[e.k] ?? startHeat(z)) + (e.ok ? .25 : -1))); // מתייצב סביב שמונה הצלחות מכל עשר
-      if (!st && !big || e.h && e.ok || e.r === 'trial' || big && !big.w) return; const word = it ? levelOf(ix, it.stage ? it : { ...it, stage: st }) : st ? lo(ix, st) : 1, b = (big && !e.p ? Math.min(textLevel(ix, big.t, word), Math.max(word, range(ix, e.k).to)) : word) + (HARDER[e.k] || 0) + (e.hd || 0) * HARD, w = big ? big.w : x ? x.last === e.d ? .15 : .4 : met.has(e.i) ? .3 : 1; // פריט שכבר תורגל, או שהוצג רגע קודם, מלמד פחות על הרמה
-      for (const p of big ? [...(it ? partsOf(e.s, it) : []), ...(it?.kind === 'sent' ? [] : [e.s + ':' + (e.p || 'sent')])] : it ? partsOf(e.s, it) : CLASSIC[e.k]?.p || e.p ? [e.s + ':' + (CLASSIC[e.k]?.p || e.p)] : []) weigh(ix, par[p] ??= newLevel(z.mean, 9), b, GUESS[e.k] ?? .25, e.ok, w); weigh(ix, z, b, GUESS[e.k] ?? .25, e.ok, it?.kind === 'rule' ? w * .5 : w); // קושי בדקדוק לבדו לא מפיל את כל המיומנות
+      if (!st && !big || e.h && e.ok || e.r === 'trial' || big && !big.w || LUCK.includes(e.k) && e.ok && !Number.isInteger(e.hd)) return;
+      const tries = CLASSIC[e.k] ? e.x?.length || 0 : 0, luck = chance(GUESS[e.k] ?? .25, e.ok, tries), word = it ? levelOf(ix, it.stage ? it : { ...it, stage: st }) : st ? lo(ix, st) : 1, b = (big && !e.p ? Math.min(textLevel(ix, big.t, word), Math.max(word, range(ix, e.k).to)) : word) + (HARDER[e.k] || 0) + (e.hd || 0) * HARD, w = big ? big.w : x ? x.last === e.d ? .15 : .4 : met.has(e.i) ? .3 : 1; // פריט שכבר תורגל, או שהוצג רגע קודם, מלמד פחות על הרמה
+      for (const p of big ? [...(it ? partsOf(e.s, it) : []), ...(it?.kind === 'sent' ? [] : [e.s + ':' + (e.p || 'sent')])] : it ? partsOf(e.s, it) : CLASSIC[e.k]?.p || e.p ? [e.s + ':' + (CLASSIC[e.k]?.p || e.p)] : []) weigh(ix, par[p] ??= newLevel(z.mean, 9), b, luck, e.ok, w);
+      weigh(ix, z, b, luck, e.ok, it?.kind === 'rule' ? w * .5 : w); // קושי בדקדוק לבדו לא מפיל את כל המיומנות
+      climb(z, b, e.ok, fresh, GUESS[e.k] ?? .25, tries < (e.k === 'code' ? 3 : 1));
     };
     // תשובה במשחק גדול על טקסט באנגלית. היא נרשמת בשורה לכל מילה, ונספרת פעם אחת. טקסט שכבר נקרא היום כמעט לא מלמד
     const read = new Map(); let lastBig = '';
     const whole = e => {
       if (GAMES[e.k] || CLASSIC[e.k]) return; const t = [e.q, e.i?.[0] === 'q' ? e.a : ''].find(v => typeof v === 'string' && !/[֐-׿]/.test(v) && /[a-z]+[^a-z]+[a-z]+[^a-z]+[a-z]+/i.test(v)); if (!t) return;
-      const key = [e.r, e.s, e.at, t, e.ms].join('|'), was = read.get(e.s + t); if (key === lastBig) return { t, w: 0 }; lastBig = key; read.set(e.s + t, e.d); return { t, w: was ? was === e.d ? .15 : .4 : .7 };
+      const key = [e.r, e.s, e.at, t, e.ms].join('|'), same = e.p ? e.s + t : e.s + t.toLowerCase().replace(/\d+|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/g, '#'), was = read.get(same); if (key === lastBig) return { t, w: 0 }; lastBig = key; read.set(same, e.d); return { t, fresh: !was, w: was ? was === e.d ? .15 : .4 : .7 };
     };
     const probe = (s, st) => { const p = probes[s + st]; return !p ? 'open' : p.ok >= T.probeOk * probeOf(st) ? 'known' : p.bad > (T.probe - T.probeOk) * probeOf(st) ? 'learn' : 'open'; };
     for (const e of log) {
       at++; if (hist && e.d && e.d !== now) { if (now) days.push({ d: now, ...scores() }); now = e.d; }
-      if (e.k === 'meet') { met.add(e.i); continue; }
+      if (e.k === 'meet') { met.set(e.i, e.d); continue; }
       if (e.k === 'read') { tales[e.i] = e.t; continue; }
       if (typeof e.ok !== 'boolean' || !rec[e.s]) continue;
-      k++; n[e.s]++; const big = whole(e); if (at >= from) rank(e, rec[e.s].get(e.i), big);
+      k++; n[e.s]++; const big = whole(e), y = rec[e.s].get(e.i), fresh = big ? big.fresh : !y?.sure && y?.last !== e.d && met.get(e.i) !== e.d; if (at >= from) rank(e, y, big, fresh); // fresh: עוד לא הוכח, ולא תורגל או הוצג היום. מילה חדשה שזוכרים ביום אחר נחשבת, פעם אחת
       if (e.f) { const f = (finals[e.s + e.st] ??= {}); const g = (f[e.r] ??= { ok: 0, n: 0, of: e.f }); g.n++; if (e.ok) g.ok++; continue; }
       const m = rec[e.s]; let x = m.get(e.i); const z = recent.get(e.i) || []; z.push(e.ok); recent.set(e.i, z.slice(-5));
       if (!x) m.set(e.i, x = { id: e.i, n: 0, ok: 0, bad: 0, days: new Set(), games: new Set(), last20: [], conf: {}, level: 0 });
       if (e.st && e.src === 'base' && e.i[0] !== 'q' && !(e.i[0] === 's' && e.s !== 'w')) { const p = (probes[e.s + e.st] ??= { seen: new Set(), ok: 0, bad: 0 }); if (!p.seen.has(e.i) && p.seen.size < T.probe * probeOf(e.st)) { p.seen.add(e.i); e.ok ? p.ok++ : p.bad++; } }
-      x.n++; x.last = e.d; x.lastOk = e.ok; x.at = k; x.last20.push(e.ok); if (x.last20.length > T.ruleLast) x.last20.shift();
+      if (fresh && e.ok && !big) x.sure = true; x.n++; x.last = e.d; x.lastOk = e.ok; x.at = k; x.last20.push(e.ok); if (x.last20.length > T.ruleLast) x.last20.shift();
       (e.x || []).forEach(w => x.conf[w] = (x.conf[w] || 0) + 1);
       const kind = kindOf(e.i);
       if (e.ok) {
@@ -366,8 +381,8 @@
         break;
       } return out;
     }
-    function scores() { return Object.fromEntries([...'rlw'].map(s => [s, lv[s] ? levelNow(lv[s], where(s), ix, s) : 0])); }
-    const stage = Object.fromEntries([...'rwl'].map(s => [s, where(s)])), score = Object.fromEntries([...'rlw'].map(s => [s, lv[s] ? levelNow(lv[s], stage[s], ix, s) : 0]));
+    function scores() { return Object.fromEntries([...'rlw'].map(s => [s, lv[s] ? levelNow(lv[s], ix, s) : 0])); }
+    const stage = Object.fromEntries([...'rwl'].map(s => [s, where(s)])), score = Object.fromEntries([...'rlw'].map(s => [s, lv[s] ? levelNow(lv[s], ix, s) : 0]));
     if (fix) for (const s of 'rwl') lv[s] = { ...newLevel((lo(ix, fix) + lo(ix, fix + 1)) / 2, 3), w: 9 };
     if (hist && now) days.push({ d: now, ...score });
     return { rec, met, recent, stage, count: k, n, tales, probe, lv, par, heat, score, days, fix };
@@ -680,8 +695,9 @@
   const SEEK = ['pic', 'race', 'gap', 'mean', 'hear', 'pop', 'dict', 'echo', 'spell', 'miss', 'sent', 'type'];
   function seek(cx, g, seen) {
     const { ix, an, kid } = cx, s = GAMES[g]?.s, z = an.lv[s]; if (an.fix || cx.up || !SEEK.includes(g) || focusOf(kid).some(p => ix.sources[p])) return null;
-    const top = z ? z.mean : (o => o ? Math.max(2, o.mean - 5) : 10)(['r', 'l', 'w'].map(x => an.lv[x]).find(x => x?.w >= 4)), at = stageAt(ix, top - 1);
-    if (z && z.w >= 4 && top < 5 || z && z.w >= 8 && !(z.sd > 6 && (!z.firm || at > an.stage[s].n))) return null; // כל עוד לא ידוע איפה הילד ממשיכים לחפש, גם אחרי היסטוריה ארוכה של הצלחות קלות
+    const prove = z?.shown && z.w >= 8 && z.mean - z.shown >= 6 && Math.random() < .7; // ההערכה גבוהה מהדרגה: רוב השאלות באות מעט מתחת להערכה, במקום שבו הוא יכול להוכיח שליטה ולעלות
+    const top = prove ? Math.max(z.shown + 2, z.mean - 8) : z ? z.mean : (o => o ? Math.max(2, o.mean - 5) : 10)(['r', 'l', 'w'].map(x => an.lv[x]).find(x => x?.w >= 4)), at = stageAt(ix, top - 1);
+    if (!prove && (z && z.w >= 4 && top < 5 || z && z.w >= 8 && !(z.sd > 6 && (!z.firm || at > an.stage[s].n)))) return null; // כל עוד לא ידוע איפה הילד ממשיכים לחפש, גם אחרי היסטוריה ארוכה של הצלחות קלות
     for (const st of [at, at - 1, at + 1, at - 2, at + 2]) {
       const S = ix.stages[st - 1]; if (!S) continue; const l = (['mean', 'echo', 'sent'].includes(g) ? S.sents : S.core).filter(i => !seen.has(i) && i[0] !== 'r' && can(ix.items.get(i), g)); if (!l.length) continue;
       const fresh = l.filter(i => !an.rec[s].has(i)), far = i => Math.abs(levelOf(ix, ix.items.get(i)) - top + 1), id = mix(mix(fresh.length ? fresh : l).sort((a, b) => far(a) - far(b)).slice(0, 12))[0]; seen.add(id); return ix.items.get(id);
