@@ -75,8 +75,10 @@ const Classic = (() => {
     const h = G.h, [min, max] = [[3, 3], [3, 4], [3, 5], [4, 6], [4, 8]][h]; G.items = Learn.bank(me.cx, { min, max, ok: i => Z.okWord(i.en) }).slice(0, GOAL + 6); if (G.items.length < 4) return home(); G.len = [min, max]; const goal = G.goal = Math.min(GOAL, G.items.length);
     Object.assign(G, { cols: Array.from({ length: COLS }, () => []), sel: [], nid: 0, won1: 0, more: 0, pace: [3200, 2700, 2300, 1900, 1600][h], key: fallKey, enter: fallTry, tap: (v, b) => v === 'go' ? fallTry() : v === 'hint' ? fallHint() : v === 'skip' ? fallSkip() : fallPick(+v, b) }); G.bar = () => `<div class="dots" id="fd">${'<i></i>'.repeat(goal)}</div>`;
     shell(`<div class="duo rain"><div class="well"></div><div class="side"><p>המילה הבאה</p><div class="hintbox" id="ch"></div><div class="built en" id="built"></div><div class="acts">${btn('go', 'זאת מילה!', 'main')}${btn('hint', 'אות במתנה')}${btn('skip', 'מילה אחרת')}</div>${say}</div></div>`, G.bar());
-    fallAim(); for (let r = 0; r < 2; r++) for (let c = 0; c < COLS; c++) if (r < 1 || c % 2) letter(c, 1); let last = Date.now(); G.tick = setInterval(() => { const n = Date.now(); if (document.hidden || dlg.open || G.pause) { last = n; return; } if (n - last < G.pace) return; last = n; rain(); }, 100);
+    fallAim(); for (let r = 0; r < 2; r++) for (let c = 0; c < COLS; c++) if (r < 1 || c % 2) letter(c, 1); let last = Date.now(); G.tick = setInterval(() => { const n = Date.now(); if (document.hidden || dlg.open || G.pause) { last = n; return; } if (calm()) { last = n; return G.key && slow(); } if (n - last < G.pace) return; last = n; rain(); }, 100);
   }
+  // בלי שעון יורדת רק אות שחסרה למילה, ואות מיותרת כשהלוח מתרוקן. הלוח לא מתמלא
+  function slow() { const have = all().map(x => x.c), need = [...G.it.en].filter(c => { const i = have.indexOf(c); if (i >= 0) have.splice(i, 1); return i < 0; }), c = G.cols.map((k, i) => [k.length + Math.random(), i]).sort((a, b) => a[0] - b[0])[0][1]; if (need.length || all().length < 14) { letter(c); if (need.length) { const l = G.cols[c].at(-1); l.c = need[0]; l.e.textContent = need[0]; } } }
   const all = () => G.cols.flat();
   function fallAim() { fresh(...G.len); G.it = G.items[G.i % G.items.length]; G.help = 0; G.t0 = Date.now(); const c = clue(G.it, G.h); $('#ch').innerHTML = c.t; fallDraw(); }
   function letter(c, now) { const l = { id: ++G.nid, c: Z.drop(all().map(x => x.c), G.it.en), col: c }, e = document.createElement('button'); l.e = e; e.className = 'lt'; e.dataset.a = 'cl'; e.dataset.v = l.id; e.textContent = l.c; e.style.insetInlineStart = c * 100 / COLS + '%'; e.style.setProperty('--t', now ? '0s' : G.pace * .0009 + 's'); e.style.bottom = '100%'; $('.well').append(e); G.cols[c].push(l); void e.offsetWidth; settle(); }
@@ -133,41 +135,58 @@ const Classic = (() => {
   /* ---- שאלה בתוך משחק ---- */
   function question(then) { const q = Learn.quiz(me.cx, G.used ??= new Set()); if (!q) return then(true); G.key = G.enter = null; G.back = () => { const ok = !G.x.length; G.q = null; G.back = null; hush(); then(ok); }; show(q); }
 
-  /* ---- צוללות ---- */
-  const S = Z.SEA, ABC = 'ABCDEF', spot1 = i => ABC[i % S] + (1 + (i / S | 0));
-  function subs() { G.items = []; Object.assign(G, { mine: Z.fleet([3, 2, 2, 1]), foe: Z.fleet([3, 2, 2, 1]), shots: new Set(), got: new Set(), ping: new Set(), turn: 1, msg: 'בוחרים איפה לירות' }); G.bar = () => `<div class="floor">נשארו ליריב ${G.foe.filter(alive).length}, ולך ${G.mine.filter(alive).length}</div>`; sea(); }
-  const alive = s => s.hit.length < s.at.length, subAt = (l, i) => l.find(s => s.at.includes(i));
-  function grid(list, shots, own) {
-    const cell = i => { const s = subAt(list, i), hit = s?.hit.includes(i), sunk = s && !alive(s), see = own || sunk || G.over, ping = !own && G.ping.has(i) && !hit; return `<${own ? 'i' : 'button'} class="${hit ? 'hit' : shots.has(i) && !ping ? 'miss' : ''} ${ping ? 'ping' : ''} ${s && see ? 'boat' : ''} ${sunk ? 'sunk' : ''} ${G.last === i && G.lastOwn === own ? 'last' : ''}" ${own ? '' : `data-a="cl" data-v="${i}" aria-label="${spot1(i)}"`}>${hit ? pic('collision') : ''}</${own ? 'i' : 'button'}>`; };
-    return `<div class="sea"><em></em>${[...ABC].map(c => `<em>${c}</em>`).join('')}${Array.from({ length: S }, (_, y) => `<em>${y + 1}</em>${Array.from({ length: S }, (_, x) => cell(y * S + x)).join('')}`).join('')}</div>`;
+  /* ---- צוללות ----
+     בכל תור מגיע מהתצפית רמז כתוב באנגלית על צוללת של היריב, והקריאה היא הנשק: מי שמבין פוגע. יריות לסירוגין, והטבעה נותנת עוד תור */
+  const S = Z.SEA, ABC = 'ABCDEF', spot1 = i => ABC[i % S] + (1 + (i / S | 0)), CLUEST = [1, 4, 6, 8, 11, 13, 15];
+  const alive = s => s.hit.length < s.at.length, subAt = (l, i) => l.find(s => s.at.includes(i)), missed = p => [...me.an.rec.r.values()].filter(x => x.id.startsWith(p) && !x.lastOk).map(x => x.id.slice(2)); // מה שלא הובן בפעם האחרונה חוזר קודם
+  function subs() {
+    const foe = Z.fleet([3, 2, 2, 1]); G.items = []; Object.assign(G, { mine: Z.fleet([3, 2, 2, 1]), foe, marks: Z.seaMarks(foe), shots: new Set(), got: new Set(), seen: [], x: [], turn: 1, mood: 'calm', msg: 'קוראים את ההודעה מהתצפית, ויורים' }); G.bar = () => `<div class="floor">נשארו ליריב ${G.foe.filter(alive).length}, ולך ${G.mine.filter(alive).length}</div>`; radio(); sea();
   }
-  function sea() { G.tap = v => fire(+v); shell(`<div class="seas"><div><h2>הים של היריב</h2>${grid(G.foe, G.got, 0)}</div><div><h2>הצוללות שלך</h2>${grid(G.mine, G.shots, 1)}</div></div>${say}`, G.bar()); $('.board').classList.toggle('wait', !G.turn); sayIt(G.msg); }
+  function radio() { // רמז חדש, רק כשהקודם נוצל או כבר לא תקף
+    const c = G.clue; if (c && subAt(G.foe, c.i) && !G.got.has(c.i)) return; G.clue = Z.clue(aim(), G.foe, G.marks, G.got, G.seen, missed('m:')); G.x = []; G.he = G.help = 0; G.t0 = Date.now(); if (G.clue) { G.seen.unshift(G.clue.id); G.seen.length = Math.min(G.seen.length, 6); G.nw = 1; }
+  }
+  const told = ok => { const c = G.clue; if (c && !c.done) { c.done = 1; note1({ g: 'subs', s: 'r', src: 'subs', st: CLUEST[c.t], hd: G.hd, it: {}, id: 'm:' + c.id, en: c.en, ans: c.set.map(spot1).join(' / ') }, ok && !G.x.length && !G.help, G.x, G.help); } };
+  const hull = (s, sunk) => { const n = s.at.length * 100, b = n - 14; return `<svg class="hull ${sunk ? 'sunk' : ''}" viewBox="0 0 ${s.d ? 100 : n} ${s.d ? n : 100}" style="grid-area:${2 + (s.at[0] / S | 0)}/${2 + s.at[0] % S}/span ${s.d ? s.at.length : 1}/span ${s.d ? 1 : s.at.length}"><g ${s.d ? 'transform="translate(100) rotate(90)"' : ''}><path d="M8 34l12 10v12L8 66z" fill="#d9a441"/><rect x="14" y="26" width="${b - 14}" height="48" rx="24" fill="url(#hg)" stroke="#173a46" stroke-width="3"/><path d="M34 33H${b - 22}" stroke="#fff" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/><ellipse cx="${n / 2}" cy="50" rx="${s.at.length > 1 ? 26 : 17}" ry="13" fill="#245563" stroke="#173a46" stroke-width="3"/><circle cx="${n / 2 + 5}" cy="50" r="5" fill="#ffd76a"/>${s.at.length > 1 ? [28, n - 40].map(x => `<circle cx="${x + 6}" cy="50" r="6" fill="#bfe9f2" stroke="#173a46" stroke-width="2.5"/>`).join('') : ''}</g></svg>`; };
+  function grid(list, shots, own) {
+    const area = i => `grid-area:${2 + (i / S | 0)}/${2 + i % S}`, cell = i => {
+      const s = subAt(list, i), hit = s?.hit.includes(i), mk = !own && G.marks.find(m => m[1] === i), c = `${hit ? 'hit' : shots.has(i) ? 'miss' : ''} ${G.last === i && G.lastOwn === own ? 'last' : ''} ${!own && G.glow?.includes(i) ? 'glow' : ''}`;
+      return mk ? `<i class="mk" style="${area(i)}">${pic(Z.MARKS[mk[0]][0])}</i>` : `<${own ? 'i' : 'button'} class="${c}" style="${area(i)}" ${own ? '' : `data-a="cl" data-v="${i}" aria-label="${spot1(i)}"`}>${hit ? pic('collision') : ''}</${own ? 'i' : 'button'}>`;
+    };
+    return `<div class="sea ${own ? 'own' : ''}">${[...ABC].map((c, i) => `<em style="grid-area:1/${i + 2}">${c}</em>`).join('')}${Array.from({ length: S }, (_, y) => `<em style="grid-area:${y + 2}/1">${y + 1}</em>`).join('')}${list.filter(s => own || G.over || !alive(s)).map(s => hull(s, !alive(s))).join('')}${Array.from({ length: S * S }, (_, i) => cell(i)).join('')}</div>`;
+  }
+  function sea() {
+    G.tap = v => v === 'he' ? (G.he = G.help = 1, sea()) : v === 'say' ? play(G.clue.en) : fire(+v); const c = G.over ? null : G.clue, long = c && c.en.length > 70;
+    shell(`<svg width="0" height="0" style="position:absolute;inset:0"><linearGradient id="hg" x2="0" y2="1"><stop stop-color="#8fc3cf"/><stop offset=".55" stop-color="#4b8795"/><stop offset="1" stop-color="#2c5f6d"/></linearGradient></svg><div class="navy"><div class="nside"><div class="scout"><img alt="" src="chain/max-${G.mood}.webp" draggable="false"><div class="rbub ${G.nw ? 'nw' : ''}">${c ? `<small>${pic('radio')}הודעה מהתצפית</small><p class="en ${long ? 'long' : ''}" dir="ltr">${esc(c.en)}</p>${G.he ? `<p class="rhe">${esc(c.he)}</p>` : ''}<div class="acts">${me.sound ? `<button class="sub ico" data-a="cl" data-v="say" aria-label="להשמיע">${pic('speaker-high-volume')}</button>` : ''}${G.he ? '' : btn('he', 'עזרה בעברית')}</div>` : `<p>${G.win0 ? 'הים שלנו!' : 'נתראה בקרב הבא'}</p>`}</div></div>${say}<div class="mine"><h2>הצוללות שלך</h2>${grid(G.mine, G.shots, 1)}</div></div><div class="foes1"><h2>הים של היריב</h2>${grid(G.foe, G.got, 0)}</div></div>`, G.bar()); $('.board').classList.add('sub1'); $('.board').classList.toggle('wait', !G.turn); sayIt(G.msg); G.nw = 0; G.glow = null;
+  }
   function fire(i) {
-    if (!G.turn || G.over || G.got.has(i)) return; G.last = i; G.lastOwn = 0; const s = subAt(G.foe, i); if (!s) { G.got.add(i); G.turn = 0; G.msg = `${en(spot1(i))} מים. עכשיו היריב יורה`; sea(); return later(reply, 1300); }
-    G.turn = 0; G.ping.add(i); G.msg = `${en(spot1(i))} יש שם משהו! עונים נכון, והטורפדו פוגע`; sea(); later(() => question(ok => { G.i = 0; if (ok) { G.got.add(i); s.hit.push(i); G.turn = 1; G.msg = alive(s) ? 'פגיעה! עוד ירייה שלך' : 'צוללת טבעה! עוד ירייה שלך'; if (!G.foe.some(alive)) { G.over = 1; G.msg = 'כל הצי של היריב טבע'; sea(); return later(() => done('ניצחת!', `נשארו לך ${G.mine.filter(alive).length} צוללות`), 2200); } sea(); } else { G.msg = 'הטורפדו פספס. הצוללת עוד שם, ואפשר לנסות שוב בתור הבא'; sea(); later(reply, 1700); } }), 1300);
+    if (!G.turn || G.over || G.got.has(i) || G.marks.some(m => m[1] === i)) return; const c = G.clue, s = subAt(G.foe, i), right = c?.set.includes(i); G.last = i; G.lastOwn = 0; G.got.add(i); s?.hit.push(i); let sunk = s && !alive(s);
+    if (right) told(true); else if (!s) { G.x.push(spot1(i)); if (G.x.length > 1) G.he = G.help = 1; if (G.x.length === 2) told(false); }
+    G.mood = s ? 'happy' : 'calm'; const at1 = en(spot1(i)); G.msg = s ? sunk ? `פגיעה ב־${at1}, והצוללת טבעה! עוד ירייה שלך` : `פגיעה ב־${at1}!` : right ? `המקום מתאים לרמז, אבל ב־${at1} המים ריקים. הרמז עדיין נכון` : `רק מים ב־${at1}. ההודעה מובילה למקום אחר`;
+    if (!G.foe.some(alive)) { G.over = G.win0 = 1; G.mood = 'wow'; G.msg = 'כל הצי של היריב טבע'; sea(); return later(() => done('ניצחת!', `נשארו לך ${G.mine.filter(alive).length} צוללות`), 2200); }
+    if (sunk) { G.mood = 'wow'; radio(); return sea(); } G.turn = 0; sea(); later(reply, s ? 1300 : 1900);
   }
   function reply() { // המחשב יורה. בדרגות הנמוכות הוא חכם פחות
-    const i = Z.shoot(G.shots, G.mine, [.4, .55, .7, .8, .9][G.h]), s = subAt(G.mine, i); G.shots.add(i); s?.hit.push(i); G.last = i; G.lastOwn = 1; if (s && !G.mine.some(alive)) { G.over = 1; G.msg = 'הצוללת האחרונה שלך טבעה'; sea(); return later(() => done('הים סוער היום', `הטבעת ${G.foe.filter(x => !alive(x)).length} מתוך ${G.foe.length} צוללות`, 0), 2400); }
-    G.turn = 1; G.msg = `היריב ירה ב־${en(spot1(i))} ${s ? alive(s) ? 'ופגע.' : 'והטביע צוללת.' : 'ופספס.'} התור שלך`; sea();
+    const i = Z.shoot(G.shots, G.mine, [.4, .55, .7, .8, .9][G.h]), s = subAt(G.mine, i); G.shots.add(i); s?.hit.push(i); G.last = i; G.lastOwn = 1; if (s && !G.mine.some(alive)) { G.over = 1; if (G.x.length) told(false); G.msg = 'הצוללת האחרונה שלך טבעה'; sea(); return later(() => done('הים סוער היום', `הטבעת ${G.foe.filter(x => !alive(x)).length} מתוך ${G.foe.length} צוללות`, 0), 2400); }
+    G.turn = 1; G.mood = 'calm'; radio(); G.msg = `היריב ירה ב־${en(spot1(i))} ${s ? alive(s) ? 'ופגע.' : 'והטביע צוללת.' : 'ופספס.'} התור שלך`; sea();
   }
 
   /* ---- הקלף האחרון ---- */
-  const poor = () => [...me.an.rec.r.values()].filter(x => x.id.startsWith('o:') && !x.lastOk).map(x => x.id.slice(2)); // פקודות שלא הובנו בפעם האחרונה חוזרות קודם
+  const poor = () => missed('o:');
   const aim = () => { const n = me.cx.an.stage.r.n; return G.h < 4 ? G.h : 4 + (n > 12) + (n > 14); }; // בקצה הסולם באות גם הפקודות משלבים 13 ומעלה
   const HE = { red: 'אדום', blue: 'כחול', green: 'ירוק', yellow: 'צהוב' }, NHE = ['', 'אחת', 'שתיים', 'שלוש', 'ארבע', 'חמש', 'שש', 'שבע', 'שמונה', 'תשע'];
   function cards() {
-    G.items = []; const pile = Z.deck(), my = pile.splice(0, 6), pc = pile.splice(0, 6), k = pile.findIndex(c => c.n), top = pile.splice(k, 1)[0]; Object.assign(G, { pile, my, pc, top, hue: top.h, heap: [], turn: 1, seen: [], msg: 'מניחים קלף באותו צבע או באותו מספר' }); G.bar = () => '<div class="floor"></div>'; table();
+    G.items = []; const pile = Z.deck(), my = pile.splice(0, 6), pc = pile.splice(0, 6), k = pile.findIndex(c => c.n), top = pile.splice(k, 1)[0]; Object.assign(G, { pile, my, pc, top, hue: top.h, heap: [], turn: 1, seen: [], rv: ['noa', 'oscar', 'ruth', 'max'][Math.random() * 4 | 0], msg: 'מניחים קלף באותו צבע או באותו מספר' }); G.bar = () => '<div class="floor"></div>'; table();
   }
   const kind = c => c.k === 'star' ? 'star' : c.k === 'order' ? 'order' : '';
-  function card(c, own) {
-    const h = G.h, w = c.n ? Z.face(c, h) : 0, plain = h > 1 && c.n, t = c.k === 'star' ? `${pic('star')}<small>שאלה</small>` : c.k === 'order' ? `<b>!</b><small>${h > 1 ? c.h : 'פקודה'}</small>` : h > 1 ? `<span>${esc(w[0])}</span><span>${esc(w[1])}</span>` : h ? `<span class="w1">${w[1]}</span>` : `<b>${c.n}</b><small>${w[0]} ${w[1]}</small>`;
+  function card(c, own) { // הקלף שבערימה כתוב תמיד במילים בלבד, גם למתחילים. בקלפים שביד יש להם צבע ומספר, וכך כל תור מתחיל בקריאה
+    const h = own ? G.h : Math.max(2, G.h), w = c.n ? Z.face(c, h) : 0, plain = h > 1 && c.n, t = c.k === 'star' ? `${pic('star')}<small>שאלה</small>` : c.k === 'order' ? `<b>!</b><small>${h > 1 ? c.h : 'פקודה'}</small>` : h > 1 ? `<span>${esc(w[0])}</span><span>${esc(w[1])}</span>` : h ? `<span class="w1">${w[1]}</span>` : `<b>${c.n}</b><small>${w[0]} ${w[1]}</small>`;
     return `<${own ? 'button' : 'div'} class="card1 ${kind(c)} ${plain ? 'plain' : c.k === 'order' && h > 1 ? 'plain' : 'h-' + c.h} ${h > 2 ? 'long' : ''}" ${own ? `data-a="cl" data-v="c${c.id}"` : ''}>${t}</${own ? 'button' : 'div'}>`;
   }
   function table() {
     const d = G.duty, m = G.menu; G.key = G.enter = null; G.tap = tapCard;
-    const mid = m === 'hue' ? `<div class="ask1"><p>איזה צבע עכשיו?</p><div class="hues">${Z.HUES.map(h => `<button class="${G.h > 1 ? 'plain' : 'h-' + h}" data-a="cl" data-v="h${h}">${h}</button>`).join('')}</div></div>` : m ? `<div class="ask1"><p>מה היריב יצטרך לעשות?</p>${m.map((o, i) => `<button class="opt" data-a="cl" data-v="o${i}">${esc(o.en)}</button>`).join('')}</div>`
-      : `<button class="back1" data-a="cl" data-v="pile" aria-label="קופה"><small>קופה</small></button>${card(G.top)}<div class="now1"><small>הצבע עכשיו</small><b class="${G.h > 1 ? 'plain' : 'h-' + G.hue}">${G.hue}</b></div>`;
-    shell(`<div class="tbl"><div class="foe1">${pic('robot')}<div class="fan">${G.pc.map(() => '<i></i>').join('')}</div><b>${G.pc.length}</b>${d ? `<p class="bubble en">${esc(d.o.en)}</p>` : ''}</div><div class="mid1">${mid}</div>${say}<div class="acts">${d ? `${btn('pass', 'לוותר על התור')}${d.he ? '' : btn('lift', 'עזרה בעברית')}` : ''}</div><div class="hand">${G.my.map(c => card(c, 1)).join('')}</div></div>`, G.bar()); $('.board').classList.toggle('wait', !G.turn); sayIt(G.msg);
+    const mid = m === 'hue' ? `<div class="ask1"><p>איזה צבע עכשיו?</p><div class="hues">${Z.HUES.map(h => `<button class="plain" data-a="cl" data-v="h${h}">${h}</button>`).join('')}</div></div>` : m ? `<div class="ask1"><p>מה היריב יצטרך לעשות?</p>${m.map((o, i) => `<button class="opt" data-a="cl" data-v="o${i}">${esc(o.en)}</button>`).join('')}</div>`
+      : `<button class="back1" data-a="cl" data-v="pile" aria-label="קופה"><small>קופה</small></button>${card(G.top)}<div class="now1"><small>הצבע עכשיו</small><b class="plain">${G.hue}</b></div>`;
+    shell(`<div class="tbl"><div class="foe1"><img class="rv1" alt="" src="chain/${G.rv}-${G.over || !G.my.length ? 'wow' : d || G.pc.length === 1 ? 'happy' : 'calm'}.webp" draggable="false"><div class="fan">${G.pc.map(() => '<i></i>').join('')}</div><b>${G.pc.length}</b>${d ? `<p class="bubble en">${esc(d.o.en)}</p>` : ''}</div><div class="mid1">${mid}</div>${say}<div class="acts">${d ? `${btn('pass', 'לוותר על התור')}${d.he ? '' : btn('lift', 'עזרה בעברית')}` : ''}</div><div class="hand">${G.my.map(c => card(c, 1)).join('')}</div></div>`, G.bar()); $('.board').classList.add('tb1'); if (G.topOf !== G.top.id) $('.mid1 .card1')?.classList.add('drop1'); G.topOf = G.top.id; $('.board').classList.toggle('wait', !G.turn); sayIt(G.msg);
   }
   function draw1(hand, n) { for (; n--;) { if (!G.pile.length) { G.pile = Learn.mix(G.heap); G.heap = []; } if (G.pile.length) hand.push(G.pile.pop()); } }
   function put(hand, c) { hand.splice(hand.indexOf(c), 1); G.heap.push(G.top); G.top = c; if (c.h) G.hue = c.h; }
@@ -196,9 +215,7 @@ const Classic = (() => {
     mine1(G.pc.length === 1 ? 'ליריב נשאר קלף אחד! התור שלך' : 'התור שלך');
   }
 
-  const ALL = { code, board, fall, ladder, subs, cards };
-  // בצוללות השאלות נרשמות על המשחק שממנו באו, ולכן כוח היריב הוא הממוצע של דרגות הקושי שלהם
-  const foeHeat = () => { const l = Learn.open(me.cx).filter(g => Learn.GAMES[g].s === 'r'); return l.length ? Math.round(l.reduce((a, g) => a + H(g), 0) / l.length) : H('subs'); };
-  function start(g) { G.h = G.hd = g === 'subs' ? foeHeat() : H(g); ALL[g](); }
-  return { start };
+  const ALL = { code, board, fall, ladder, subs, cards, chain: () => Chain.start() };
+  function start(g) { G.h = G.hd = H(g); ALL[g](); }
+  return { start, note1 };
 })();

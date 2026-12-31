@@ -25,16 +25,17 @@
   // המשחקים הקלאסיים: לא מתרגלים בהם פריט אחר פריט, ולכן הם לא ברשימה שממנה בוחרים מה לתרגל. התשובות נספרות כמו בכל משחק מוסיף, והמסכים ב-ui/classics.js
   // p: סוג הפריט שהמשחק מתרגל. בלי p, מילים
   const CLASSIC = {
+    chain: { s: 'r', p: 'sent', n: 'שרשרת', d: 'מילה מושכת מילה, מול יריב', plus: 1, hard: 1, from: 2 },
     code: { s: 'w', n: 'הקוד הסודי', d: 'שישה ניסיונות לפתוח את הכספת', plus: 1, hard: 1, from: 2, as: 'type' },
     board: { s: 'w', n: 'לוח האותיות', d: 'כמה מילים מסתתרות כאן?', plus: 1, hard: 1, from: 2 },
     fall: { s: 'w', n: 'גשם של אותיות', d: 'לפני שהכול מתמלא', plus: 1, hard: 1, from: 2, as: 'spell' },
     ladder: { s: 'w', n: 'סולם המילים', d: 'מחליפים אות אחת, ומטפסים', plus: 1, hard: 1, from: 2, as: 'miss' },
-    subs: { s: 'r', n: 'צוללות', d: 'מי יטביע את מי?', plus: 1, hard: 1 },
+    subs: { s: 'r', p: 'sent', n: 'צוללות', d: 'מי יטביע את מי?', plus: 1, hard: 1, from: 1 },
     cards: { s: 'r', p: 'sent', n: 'הקלף האחרון', d: 'מי יישאר בלי קלפים?', plus: 1, hard: 1, from: 1 }
   };
   // משחק העיר לא בנוי מסבבים, ולכן הוא לא ברשימה שממנה בוחרים מה לתרגל. התשובות שלו נספרות כמו בשאר המשחקים
   // כך גם כל משחק גדול אחר. nameGame: השם שלו, לדוח
-  const BIG = { city: { n: 'הרחוב הראשון', s: 'r', hard: 1, from: 3, to: 8 }, kingdom: { n: 'הממלכה האבודה', s: 'r', hard: 1, to: 3 } }, gameOf = g => GAMES[g] || CLASSIC[g] || BIG[g] || { n: g, hard: 1 }, nameGame = (id, n) => { if (!GAMES[id]) BIG[id] = { s: 'r', hard: 1, ...BIG[id], n }; };
+  const BIG = { city: { n: 'הרחוב הראשון', s: 'r', hard: 1, from: 3, to: 8 }, kingdom: { n: 'הממלכה האבודה', s: 'r', hard: 1, to: 3 }, gate: { n: 'שומר השער', s: 'r', plus: 1, hard: 1 } }, gameOf = g => GAMES[g] || CLASSIC[g] || BIG[g] || { n: g, hard: 1 }, nameGame = (id, n) => { if (!GAMES[id]) BIG[id] = { s: 'r', hard: 1, ...BIG[id], n }; };
   // from, to: השלב הראשון והאחרון שהמשחק מתאים להם, רק כשזה לא נגזר מהתוכן שלו. ראו range
   // plus: משחק שמוסיף תרגול, בלי להוסיף דרישה למה שנחשב נרכש. hard: טעות מקרבת את החזרה הבאה, ולא מבטלת מה שנרכש. as: אותו סוג משימה כמו משחק אחר
   const SKILLS = { r: 'קריאה', w: 'כתיבה', l: 'שמיעה' };
@@ -215,7 +216,7 @@
   const stageAt = (ix, v) => { let n = ix.stages.length; while (n > 1 && v < lo(ix, n)) n--; return n; };
   const levelOf = (ix, it) => it.at ?? lo(ix, it.stage); // הקושי של פריט, בדרגות
   // לכל משחק: סיכוי להצליח בניחוש, וכמה הוא קשה יותר מזיהוי של אותה מילה. HARD: כמה נקודות מוסיפה כל דרגת קושי
-  const GUESS = { pop: .2, pairs: .3, sort: .33, fix: .15, spell: .1, sent: .1, echo: .05, type: .02, cross: .05, story: .3, tale: .3, city: .3, code: .2, board: .1, fall: .05, ladder: .15 }, HARDER = { miss: -2, type: 3, cross: 2, gap: 1, echo: 2, dict: 1, fix: 2, story: 1, tale: 2, code: 2, board: 1, fall: 2, ladder: 1 }, HARD = 1.5, FLAT = 4;
+  const GUESS = { pop: .2, pairs: .3, sort: .33, fix: .15, spell: .1, sent: .1, echo: .05, type: .02, cross: .05, story: .3, tale: .3, city: .3, gate: .35, code: .2, subs: .1, board: .1, fall: .05, ladder: .15 }, HARDER = { miss: -2, type: 3, cross: 2, gap: 1, echo: 2, dict: 1, fix: 2, story: 1, tale: 2, code: 2, board: 1, fall: 2, ladder: 1 }, HARD = 1.5, FLAT = 4;
   const SIG = Float64Array.from({ length: 401 }, (_, i) => 1 / (1 + Math.exp(-(i / 2 - 100) / FLAT))), sig = d => SIG[Math.max(0, Math.min(400, Math.round(d * 2) + 200))];
   // ההערכה היא התפלגות על פני הסולם, אחת לכל מיומנות. תשובה על פריט קשה מהרמה מזיזה הרבה, ועל פריט קל כמעט לא
   const LOW = -14, SPAN = MAX - LOW + 1; // ההערכה עצמה יורדת גם מתחת לאחת, למי שעוד לא מכיר את האותיות. המספר שמוצג לא
@@ -310,8 +311,8 @@
     const rank = (e, x, big) => { // תשובה אחת בהערכת הרמה ובדרגת הקושי של המשחק
       const it = ix.items.get(e.i), st = it?.stage ?? (it ? undefined : e.st), z = lv[e.s] ??= (o => o ? newLevel(Math.max(2, o.mean - 5), 12) : newLevel())(['r', 'l', 'w'].map(s => lv[s]).find(z => z?.w >= 4));
       if (Number.isInteger(e.hd) && (GAMES[e.k] || CLASSIC[e.k])) z.win = (z.win ?? .8) + (e.ok - (z.win ?? .8)) * .07, heat[e.k] = Math.max(0, Math.min(4.9, (heat[e.k] ?? startHeat(z)) + (e.ok ? .25 : -1))); // מתייצב סביב שמונה הצלחות מכל עשר
-      if (!st && !big || e.h && e.ok || e.r === 'trial' || big && !big.w) return; const word = it ? levelOf(ix, it.stage ? it : { ...it, stage: st }) : st ? lo(ix, st) : 1, b = (big ? Math.min(textLevel(ix, big.t, word), Math.max(word, range(ix, e.k).to)) : word) + (HARDER[e.k] || 0) + (e.hd || 0) * HARD, w = big ? big.w : x ? x.last === e.d ? .15 : .4 : met.has(e.i) ? .3 : 1; // פריט שכבר תורגל, או שהוצג רגע קודם, מלמד פחות על הרמה
-      for (const p of big ? [...(it ? partsOf(e.s, it) : []), ...(it?.kind === 'sent' ? [] : [e.s + ':sent'])] : it ? partsOf(e.s, it) : CLASSIC[e.k]?.p ? [e.s + ':' + CLASSIC[e.k].p] : []) weigh(ix, par[p] ??= newLevel(z.mean, 9), b, GUESS[e.k] ?? .25, e.ok, w); weigh(ix, z, b, GUESS[e.k] ?? .25, e.ok, it?.kind === 'rule' ? w * .5 : w); // קושי בדקדוק לבדו לא מפיל את כל המיומנות
+      if (!st && !big || e.h && e.ok || e.r === 'trial' || big && !big.w) return; const word = it ? levelOf(ix, it.stage ? it : { ...it, stage: st }) : st ? lo(ix, st) : 1, b = (big && !e.p ? Math.min(textLevel(ix, big.t, word), Math.max(word, range(ix, e.k).to)) : word) + (HARDER[e.k] || 0) + (e.hd || 0) * HARD, w = big ? big.w : x ? x.last === e.d ? .15 : .4 : met.has(e.i) ? .3 : 1; // פריט שכבר תורגל, או שהוצג רגע קודם, מלמד פחות על הרמה
+      for (const p of big ? [...(it ? partsOf(e.s, it) : []), ...(it?.kind === 'sent' ? [] : [e.s + ':' + (e.p || 'sent')])] : it ? partsOf(e.s, it) : CLASSIC[e.k]?.p || e.p ? [e.s + ':' + (CLASSIC[e.k]?.p || e.p)] : []) weigh(ix, par[p] ??= newLevel(z.mean, 9), b, GUESS[e.k] ?? .25, e.ok, w); weigh(ix, z, b, GUESS[e.k] ?? .25, e.ok, it?.kind === 'rule' ? w * .5 : w); // קושי בדקדוק לבדו לא מפיל את כל המיומנות
     };
     // תשובה במשחק גדול על טקסט באנגלית. היא נרשמת בשורה לכל מילה, ונספרת פעם אחת. טקסט שכבר נקרא היום כמעט לא מלמד
     const read = new Map(); let lastBig = '';
@@ -523,8 +524,8 @@
     if (hot.size || cx.up || !(z?.w >= 6 && z.win < .74)) return l; const won = l.filter(i => m.get(i.id)?.lastOk), other = l.filter(i => !m.get(i.id)?.lastOk), o = Math.random() < .5 ? 1 : 0; // מי שמתקשה מקבל בערך חצי מהמילים ממה שכבר הצליח בו
     return Array.from({ length: Math.max(won.length, other.length) }, (_, i) => o ? [won[i], other[i]] : [other[i], won[i]]).flat().filter(Boolean);
   }
-  const classics = cx => Object.keys(CLASSIC).filter(g => g === 'subs' ? asks(cx).length > 0 : cx.kid.skills[CLASSIC[g].s]);
-  // שאלות קצרות מכל המשחקים הפתוחים, בשביל הצוללות וקלף השאלה. used: מה שכבר נשאל במשחק הזה
+  const classics = cx => Object.keys(CLASSIC).filter(g => cx.kid.skills[CLASSIC[g].s]);
+  // שאלות קצרות מכל המשחקים הפתוחים, בשביל קלף השאלה. used: מה שכבר נשאל במשחק הזה
   const ASKS = ['pic', 'race', 'gap', 'mean', 'fix', 'hear', 'dict', 'spell', 'miss', 'sent', 'type', 'echo'], asks = cx => open(cx).filter(g => ASKS.includes(g));
   function quiz(cx, used) {
     const low = weak(cx).slice(0, 2), first = g => low.some(x => x.s === GAMES[g].s && x.kind === partOf(g)) && Math.random() < .5 ? 0 : 1; // נקודות התורפה נשאלות יותר
@@ -642,6 +643,12 @@
     const h = heatOf(cx, 'pairs'), l = []; for (const it of from) { if (l.length === n) break; if (l.some(o => o.kind !== it.kind || heSame(o.he, it.he) || norm(o.en) === norm(it.en) || o.kind === 'sound' && (clash(o.en, it.en) || (o.en.length > 1) !== (it.en.length > 1)))) continue; l.push(it); }
     return l.map(it => ({ it, id: it.id, en: it.en, other: it.kind === 'sound' ? (it.en.length === 1 ? { en: it.en.toUpperCase() } : (w => ({ pic: w?.pic, he: w?.he || it.he }))(it.kw.map(cx.ix.word).find(w => w?.pic) || cx.ix.word(it.kw[0]))) : h ? { he: it.he } : face(it), hd: h }));
   }
+  // זוגות של משמעות לקלפי הזיכרון: הפכים, או מילים קרובות. tw: Twins. רק מילים שכבר מוכרות, ובלי שתי מילים מזוגות שונים שמתאימות זו לזו
+  function twins(cx, tw, n = 6 + 2 * Math.round(startHeat(cx.an.lv?.r))) {
+    const have = new Map(known(cx, 'mem', 9999).filter(i => i.kind === 'word').map((i, k) => [i.en.toLowerCase(), [i, k]])), by = {}; for (const k in tw) for (const [a, b] of tw[k]) { (by[a] ??= new Set([a])).add(b); (by[b] ??= new Set([b])).add(a); }
+    const best = k => { const got = [], busy = new Set(); for (const [a, b] of mix(tw[k]).filter(p => p.every(w => have.has(w))).sort((x, y) => Math.max(...[y].flat().map(w => have.get(w)[0].stage || 0)) - Math.max(...[x].flat().map(w => have.get(w)[0].stage || 0)))) { const near = [...by[a], ...by[b]]; if (got.length === n || near.some(w => busy.has(w))) continue; near.forEach(w => busy.add(w)); const [x, y] = mix([a, b]).map(w => have.get(w)[0]); got.push({ it: x, id: x.id, en: x.en, other: { en: y.en }, mate: y, hd: 0 }); } return got; };
+    for (const k of mix(Object.keys(tw))) { const l = best(k); if (l.length >= 6) return { k, l }; } return null;
+  }
   function cards(cx) { // קלפי זיכרון, כולם מאותו סוג. הסוג שעומד ראשון בתור קודם, ואם אין בו מספיק זוגות עוברים לסוג אחר
     const l = known(cx, 'mem', 40), n = 6 + 2 * Math.round(startHeat(cx.an.lv?.r)); for (const k of uniq(l.map(i => i.kind))) { const p = pairs(cx, n, l.filter(i => i.kind === k).slice(0, 26)); if (p.length > 2) return p; } return null;
   }
@@ -715,5 +722,5 @@
       if (ids.length) out[s] = { of: ids.length, done: ids.filter(i => an.rec[s].get(i)?.done).length, seen: ids.filter(i => an.rec[s].has(i)).length };
     } return out;
   }
-  return { bigs: () => Object.keys(BIG), CLASSIC, classics, bank, quiz, level, reach, range, textLevel, fit, visible, reachUp, weak, partOf, partStage, PARTS, repair, levelOf, heatOf, seek, stageAt, canDo, bandOf, GAMES, gameOf, nameGame, stateOf, roots, SKILLS, T, wordId, words, suggest, typed, parse, index, analyze, pick, pool, open, best, ask, pairs, cards, known, sorts, round, cross, final, talesFor, hard, packProgress, others, mix, uniq, plain, norm, focusOf, examOf, live, cut, forms, blanks, textWords, glossary, urge, status, can, near };
+  return { bigs: () => Object.keys(BIG), CLASSIC, classics, bank, quiz, level, reach, range, textLevel, fit, visible, reachUp, weak, partOf, partStage, PARTS, repair, levelOf, heatOf, seek, stageAt, canDo, bandOf, GAMES, gameOf, nameGame, stateOf, roots, SKILLS, T, wordId, words, suggest, typed, parse, index, analyze, pick, pool, open, best, ask, pairs, cards, twins, known, sorts, round, cross, final, talesFor, hard, packProgress, others, mix, uniq, plain, norm, focusOf, examOf, live, cut, forms, blanks, textWords, glossary, urge, status, can, near };
 });

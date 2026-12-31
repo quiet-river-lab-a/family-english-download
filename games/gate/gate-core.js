@@ -1,0 +1,163 @@
+// שומר השער: החוקים. בונה ימי משמרת, מבקרים ומסמכים לכל שלב, ובודק החלטות. בלי מסך, ורץ גם בבדיקות
+// מבקר: {who, name, ok, docs:[{k,t,l:[{t,f}]}], bag:[{id,n,c}], say, bad:[מפתחות של שורות שמותר להצביע עליהן], why}
+// מפתח של שורה: r0 הוראה, d0.2 שורה במסמך, b1 פריט, s0 משפט שנאמר
+'use strict';
+(root => {
+  const WHO = { // דמות קבועה עם שם קבוע, כדי שהשחקן יכיר את הבאים. המפתח הוא שם הציור
+    leo: ['Leo Marsh', 'ליאו', 'merchant'], jacob: ['Jacob Penn', 'יעקב', 'printer'], miller: ['Saul Miller', 'שאול', 'miller'], farmer: ['Adam Field', 'אדם', 'farmer'], finn: ['Finn Archer', 'פין', 'guide'], sam: ['Sam Carter', 'סם', 'carpenter'], dan: ['Dan Keane', 'דן', 'fisherman'], ben: ['Ben Baker', 'בן', 'baker'],
+    nurse: ['Ada Wells', 'עדה', 'nurse', 1], toby: ['Toby Lane', 'טובי', 'messenger'], rose: ['Rose Taylor', 'רוז', 'tailor', 1], teacher: ['Ruth Page', 'רות', 'teacher', 1], joel: ['Joel Hart', 'יואל', 'student'], hannah: ['Hannah Green', 'חנה', 'cook', 1], miriam: ['Miriam Stern', 'מרים', 'painter', 1], eli: ['Eli Porter', 'אלי', 'builder'], esther: ['Esther Gray', 'אסתר', 'gardener', 1], doctor: ['Nathan Gold', 'נתן', 'doctor'],
+    nora: ['Nora Lind', 'נורה', 'musician', 1], david: ['David Lane', 'דוד', 'painter'], clara: ['Clara Hill', 'קלרה', 'traveller', 1], stone: ['Mr. Stone', 'מר סטון', 'merchant'], captain: ['Captain Reed', 'הקפטן', 'captain'], clock: ['Simon Bell', 'שמעון', 'clockmaker']
+  };
+  const CAST = Object.keys(WHO).filter(k => !['stone', 'captain', 'clock'].includes(k));
+  const WORK = { merchant: 'buys and sells things', printer: 'prints books', miller: 'makes flour', farmer: 'grows food', guide: 'shows people the way', carpenter: 'makes tables and chairs', fisherman: 'works at sea', baker: 'makes bread', nurse: 'looks after sick people', messenger: 'brings letters to people', musician: 'plays the violin', traveller: 'goes from place to place', tailor: 'makes clothes', teacher: 'works at a school', student: 'is still studying', cook: 'makes soup for many people', painter: 'paints pictures', builder: 'builds houses', gardener: 'looks after flowers', doctor: 'helps sick people' };
+  const GOODS = { book: ['book', 'books'], clock: ['clock', 'clocks'], plant: ['plant', 'plants'], cheese: ['piece of cheese', 'pieces of cheese'], seed: ['bag of seeds', 'bags of seeds'], painting: ['painting', 'paintings'], chicken: ['chicken', 'chickens'], apple: ['apple', 'apples'], bread: ['loaf of bread', 'loaves of bread'], carrot: ['carrot', 'carrots'], egg: ['egg', 'eggs'], fish: ['fish', 'fish'], flour: ['bag of flour', 'bags of flour'], honey: ['jar of honey', 'jars of honey'], lemon: ['lemon', 'lemons'], milk: ['bottle of milk', 'bottles of milk'], onion: ['onion', 'onions'], potato: ['potato', 'potatoes'], soap: ['bar of soap', 'bars of soap'], tea: ['bag of tea', 'bags of tea'], tomato: ['tomato', 'tomatoes'], wood: ['piece of wood', 'pieces of wood'], lamp: ['lamp', 'lamps'], map: ['map', 'maps'], umbrella: ['umbrella', 'umbrellas'], blanket: ['blanket', 'blankets'], basket: ['basket', 'baskets'], box: ['box', 'boxes', 1], chair: ['chair', 'chairs', 1], table: ['table', 'tables', 1] };
+  const PLAIN = Object.keys(GOODS).filter(g => !GOODS[g][2]), COLORED = ['box', 'chair', 'table'], COLORS = ['red', 'blue', 'green', 'white'];
+  const HE = { book: 'ספרים', clock: 'שעונים', plant: 'עציצים', cheese: 'גבינה', seed: 'זרעים', painting: 'ציורים', chicken: 'תרנגולות', apple: 'תפוחים', bread: 'לחם', carrot: 'גזר', egg: 'ביצים', fish: 'דגים', flour: 'קמח', honey: 'דבש', lemon: 'לימונים', milk: 'חלב', onion: 'בצל', potato: 'תפוחי אדמה', soap: 'סבון', tea: 'תה', tomato: 'עגבניות', wood: 'עץ', lamp: 'מנורות', map: 'מפות', umbrella: 'מטריות', blanket: 'שמיכות', basket: 'סלים', box: 'קופסאות', chair: 'כיסאות', table: 'שולחנות' };
+  const FOODS = new Set(['apple', 'bread', 'carrot', 'egg', 'fish', 'flour', 'honey', 'lemon', 'milk', 'onion', 'potato', 'tomato', 'cheese']);
+  const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'], DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], HEDAY = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי'], PLACES = ['the village', 'the island', 'the farm', 'the mountains', 'the river'], SEALS = ['ship', 'tree', 'star', 'key', 'fish', 'sun', 'tower', 'horse'], ON = c => c === 'sun' ? 'the sun' : an(c);
+  const cap = s => s[0].toUpperCase() + s.slice(1), an = s => (/^[aeiou]/i.test(s) ? 'an ' : 'a ') + s;
+
+  /* ---- מספרים מקריים עם זרע, כדי שיום שנשמר ייבנה שוב אותו דבר ---- */
+  function dice(seed) { let a = seed >>> 0; const r = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; const i = n => r() * n | 0, one = l => l[i(l.length)], mix = l => { l = [...l]; for (let k = l.length; k--;) { const j = i(k + 1); [l[k], l[j]] = [l[j], l[k]]; } return l; }; return { r, i, one, mix, not: (l, x) => one(l.filter(y => y !== x)) }; }
+  // הרצועה: איזה סוג מבקרים מתאים לשלב
+  const band = n => n < 2 ? 1 : n < 4 ? 2 : n < 6 ? 3 : n < 8 ? 4 : n < 10 ? 5 : n < 13 ? 6 : 7;
+
+  /* ---- איך אומרים כל פרט ---- */
+  const item = (g, b = 3) => { const [one, many] = GOODS[g.id], c = g.c ? g.c + ' ' : ''; return b > 5 && g.n === 2 ? `a couple of ${c}${many}` : `${NUM[g.n]} ${c}${g.n === 1 ? one : many}`; };
+  const items = (bag, b) => bag.map(g => item(g, b)).join(' and '), days = (n, b = 3) => b > 5 && n === 7 ? 'a week' : b > 6 && n === 14 ? 'a fortnight' : b > 5 && n === 2 ? 'a couple of days' : n === 1 ? 'one day' : `${NUM[n] || n} days`;
+  const L = (t, f) => ({ t, f });
+  function pass(v, b) { return { k: 'pass', t: 'Pass', seal: v.seal, face: v.who, l: [L(`Name: ${v.name}`, 'name'), ...(b > 3 ? [L(`Job: ${v.job}`, 'job')] : []), L(`From: ${v.from}`, 'from'), L(`Brings: ${items(v.bag)}`, 'bag'), ...(b > 3 ? [L(`Stays: ${days(v.days)}`, 'days')] : [])] }; }
+  function letter(v, b) { // מכתב מלווה: אותם פרטים, במשפטים. מרצועה 6 הוא מנוסח אחרת מהאישור, ולכן השוואת מילים לא מספיקה
+    const f = v.name.split(' ')[0], He = v.f ? 'She' : 'He', his = v.f ? 'her' : 'his', w = WORK[v.job];
+    return { k: 'letter', t: 'Letter', l: b < 6 ? [L('To the gatekeeper,'), L(`${f} is ${an(v.job)} from ${v.from}.`, 'job from'), L(`${He} is bringing ${items(v.bag)} to the market.`, 'bag'), L(`${He} will stay for ${days(v.days)} and then go home.`, 'days')]
+      : b < 7 ? [L('Dear gatekeeper,'), L(`I have known ${f}, who ${w}, for many years.`, 'job'), L(`${He} has left ${v.from} for the first time.`, 'from'), L(`${He} has been asked to deliver ${items(v.bag, b)}.`, 'bag'), L(`${He} is expected to leave after ${days(v.days, b)}.`, 'days')]
+      : [L('To whom it may concern,'), L(`I am writing on behalf of ${f}, who, as you may have guessed, ${w}.`, 'job'), L(`Apart from ${items(v.bag, b)}, ${v.f ? 'she' : 'he'} is carrying nothing worth mentioning.`, 'bag'), L(`Although ${v.from} will always be ${his} home, ${v.f ? 'she' : 'he'} has long wished to see your city.`, 'from'), L(`You need not worry about a long visit, as ${v.f ? 'she' : 'he'} must be on ${his} way after ${days(v.days, b)}.`, 'days')] };
+  }
+  const SAY = {
+    name: [v => `I am ${v.name}.`, v => `Hello! My name is ${v.name}.`, v => `Good morning. My name is ${v.name}.`],
+    from: [v => `I am from ${v.from}.`, v => `I came from ${v.from} yesterday.`, v => `I've travelled all the way from ${v.from}.`],
+    bag: [v => `I have ${items(v.bag)}.`, v => `I want to sell ${items(v.bag)}.`, v => `All I've brought is ${items(v.bag)}.`],
+    job: [v => `I am ${an(v.job)}.`, v => `I work as ${an(v.job)}.`, v => `I've been ${an(v.job)} for years.`],
+    days: [v => `I stay for ${days(v.days)}.`, v => `I am going to stay for ${days(v.days)}.`, v => `I'll be gone after ${days(v.days)}.`]
+  };
+  const speech = (v, b, f) => L(SAY[f][b < 4 ? 0 : b < 5 ? 1 : 2](v), f);
+  // שאלות שהשומר יכול לשאול כשפרט באישור נמחק
+  const ASK = { name: 'What is your name?', from: 'Where are you from?', job: 'What do you do?', days: 'How long will you stay?', bag: 'What are you bringing?' };
+
+  /* ---- ההוראות של היום. test אומר אם המבקר מפר אותן, on הפרטים שההוראה נוגעת בהם ---- */
+  const has = (v, id) => v.bag.some(g => g.id === id), Many = id => cap(GOODS[id][1].replace(/^.* of /, '')), many = id => GOODS[id][1].replace(/^.* of /, ''), lots = j => j === 'fisherman' ? 'fishermen' : j + 's';
+  const RULES = {
+    no: { from: 3, pick: (d, w) => ({ g: d.one(w.goods) }), on: ['bag'], test: (v, x) => has(v, x.g), t: (x, b) => b < 4 ? `No ${many(x.g)} today.` : b < 5 ? `You can't bring ${many(x.g)} into the city today.` : b < 6 ? `Nobody is allowed to bring in ${many(x.g)} this week.` : b < 7 ? `${Many(x.g)} must not be brought into the city until further notice.` : `Under no circumstances may ${many(x.g)} be brought into the city.`, he: x => `היום לא מכניסים ${HE[x.g]}`, make: (d, v, x) => { v.bag[0] = { id: x.g, n: 1 + d.i(3) }; } },
+    color: { from: 3, to: 5, pick: d => ({ g: d.one(COLORED), c: d.one(COLORS) }), on: ['bag'], test: (v, x) => v.bag.some(g => g.id === x.g && g.c === x.c), t: (x, b) => b < 4 ? `No ${x.c} ${many(x.g)}.` : b < 5 ? `Don't let ${x.c} ${many(x.g)} in.` : `${Many(x.g)} can be any colour except ${x.c}.`, he: x => `${HE[x.g]} בצבע הזה לא נכנסים היום`, make: (d, v, x) => { v.bag[0] = { id: x.g, n: 1 + d.i(2), c: x.c }; } },
+    count: { from: 3, pick: (d, w) => ({ g: d.one(w.goods), n: 2 }), on: ['bag'], test: (v, x) => v.bag.some(g => g.id === x.g && g.n > x.n), t: (x, b) => { const m = `${NUM[x.n]} ${GOODS[x.g][1]}`; return b < 4 ? `Only ${m}. Not three!` : b < 5 ? `One person can bring only ${m}.` : b < 6 ? `Nobody may bring more than ${m}.` : b < 7 ? `Visitors are allowed to bring ${m} at most.` : `No visitor, however important, may bring in more than ${m}.`; }, he: x => `אפשר להביא רק שניים: ${HE[x.g]}`, make: (d, v, x) => { v.bag[0] = { id: x.g, n: 3 + d.i(2) }; } },
+    seal: { from: 3, pick: d => ({ p: d.one(PLACES), c: d.one(SEALS) }), on: ['from', 'seal'], test: (v, x) => v.from === x.p && v.seal !== x.c, t: (x, b) => b < 4 ? `From ${x.p}: ${x.c} seal.` : b < 5 ? `People from ${x.p} must have a seal with ${ON(x.c)} on it.` : b < 6 ? `If a visitor comes from ${x.p}, the seal has to show ${ON(x.c)}.` : b < 7 ? `Visitors from ${x.p} are turned away unless their seal shows ${ON(x.c)}.` : `Without the seal of the ${x.c}, no one from ${x.p} is to be let in, whatever they say.`, he: () => 'למי שבא מהמקום הזה צריך להיות חותם אחר', make: (d, v, x, w) => { v.from = x.p; v.seal = d.not(SEALS, x.c); }, near: (d, v, x) => { v.from = x.p; v.seal = x.c; } },
+    days: { from: 4, pick: d => ({ n: 3 + d.i(3) }), on: ['days'], test: (v, x) => v.days > x.n, t: (x, b) => b < 5 ? `Visitors can stay for ${NUM[x.n]} days or less.` : b < 6 ? `Nobody may stay longer than ${NUM[x.n]} days.` : b < 7 ? `Anyone who is planning to stay for more than ${NUM[x.n]} days must be refused.` : `Visits are not to exceed ${NUM[x.n]} days, no matter how good the reason.`, he: x => `מותר להישאר עד ${x.n} ימים`, make: (d, v, x, w) => { v.days = x.n + 1 + d.i(2); }, near: (d, v, x) => { v.days = x.n; } },
+    wait: { from: 4, pick: (d, w) => ({ j: d.one(w.jobs), d: w.day + 1 }), on: ['job'], test: (v, x) => v.job === x.j, t: (x, b) => b < 5 ? `${cap(lots(x.j))} can come in on ${DAYS[x.d]}, not before.` : b < 6 ? `${cap(lots(x.j))} have to wait until ${DAYS[x.d]}.` : b < 7 ? `No ${lots(x.j)} should be admitted before ${DAYS[x.d]}.` : `${cap(lots(x.j))}, of whom we have had more than enough, are not needed until ${DAYS[x.d]}.`, he: x => `המקצוע הזה נכנס רק ביום ${HEDAY[x.d]}, והיום יום ${HEDAY[x.d - 1]}`, make: (d, v, x) => { v.who = d.one(CAST.filter(c => WHO[c][2] === x.j)); Object.assign(v, face(v.who)); } },
+    unless: { from: 5, pick: (d, w) => ({ g: d.one(w.goods), j: d.one(w.jobs) }), on: ['bag', 'job'], test: (v, x) => has(v, x.g) && v.job !== x.j, t: (x, b) => b < 6 ? `Only ${lots(x.j)} can bring in ${many(x.g)}.` : b < 7 ? `${Many(x.g)} may not be brought in, unless the visitor is ${an(x.j)}.` : `With the exception of ${lots(x.j)}, nobody is to be seen carrying ${many(x.g)} through this gate.`, he: x => `את זה (${HE[x.g]}) מותר להכניס רק לבעלי מקצוע אחד`, make: (d, v, x) => { v.who = d.one(CAST.filter(c => WHO[c][2] !== x.j)); Object.assign(v, face(v.who)); v.bag[0] = { id: x.g, n: 1 + d.i(3) }; }, near: (d, v, x) => { v.who = d.one(CAST.filter(c => WHO[c][2] === x.j)); Object.assign(v, face(v.who)); v.bag[0] = { id: x.g, n: 1 + d.i(3) }; } },
+    both: { from: 6, pick: (d, w) => ({ n: 3, c: d.one(SEALS) }), on: ['days', 'seal'], test: (v, x) => v.days > x.n && v.seal !== x.c, t: (x, b) => b < 7 ? `Those who stay longer than ${NUM[x.n]} days need a seal with ${ON(x.c)} on it as well.` : `Should anyone wish to stay beyond ${NUM[x.n]} days, nothing less than the seal of the ${x.c} will do.`, he: x => `מי שנשאר יותר מ־${x.n} ימים צריך גם את החותם המתאים`, make: (d, v, x) => { v.days = 4 + d.i(2); v.seal = d.not(SEALS, x.c); }, near: (d, v, x) => { v.days = 4 + d.i(2); v.seal = x.c; } }
+  };
+  const face = who => ({ who, name: WHO[who][0], job: WHO[who][2], f: WHO[who][3] || 0 });
+
+  /* ---- יום ---- */
+  function goodsOf(d, b, w) { const n = b < 4 ? 1 + d.i(2) : 1 + d.i(2), l = d.mix([...PLAIN, ...COLORED]).slice(0, n); if (w?.need?.length && d.r() < .6) l[0] = d.one(w.need); return [...new Set(l)].map(id => ({ id, n: 1 + d.i(3), ...(GOODS[id][2] ? { c: d.one(COLORS) } : {}) })); }
+  function person(d, b, w, used) { const free = CAST.filter(c => !used.has(c)), who = d.one(free.length ? free : CAST); return { ...face(who), from: d.one(PLACES), days: 1 + d.i(3), seal: d.one(SEALS), bag: goodsOf(d, b, w) }; }
+  function orders(d, n, b, w) { // ההוראות של היום, בלי שתיים מאותו סוג ובלי שתיים על אותה סחורה
+    const kinds = d.mix(Object.keys(RULES).filter(k => RULES[k].from <= b && !(RULES[k].to < b) && (k !== 'wait' || w.day < 5))), out = [], want = b < 4 ? (n < 5 ? 1 : 2) : b < 5 ? 2 : 3, taken = new Set();
+    for (const k of kinds) { if (out.length === want) break; if (k === 'both' && out.some(o => o.k === 'days' || o.k === 'seal') || (k === 'days' || k === 'seal') && out.some(o => o.k === 'both')) continue; const ww = { ...w, goods: PLAIN.filter(g => !taken.has(g) && !w.need.includes(g)), jobs: w.jobs.filter(j => !out.some(o => o.x.j === j)) }, x = RULES[k].pick(d, ww); if (x.g) taken.add(x.g); out.push({ k, x, t: RULES[k].t(x, b), he: RULES[k].he(x) }); }
+    return out;
+  }
+  const broke = (v, rules) => rules.filter(r => RULES[r.k].test(v, r.x));
+  // פרט אחד שונה, למסמך שלא תואם
+  function twist(d, v, f) {
+    const z = { ...v, bag: v.bag.map(g => ({ ...g })) }; if (f === 'days') z.days = d.not([1, 2, 3, 4, 5], v.days); else if (f === 'from') z.from = d.not(PLACES, v.from); else if (f === 'job') z.job = d.one([...new Set(CAST.map(c => WHO[c][2]))].filter(j => j !== v.job && !(['doctor', 'nurse'].includes(j) && ['doctor', 'nurse'].includes(v.job)))); else if (f === 'name') z.name = WHO[d.one(CAST.filter(c => c !== v.who && (WHO[c][3] || 0) === v.f))][0];
+    else { const g = z.bag[d.i(z.bag.length)], how = d.one(g.c ? ['n', 'c', 'c', 'id'] : ['n', 'id']); if (how === 'n') g.n = d.not([1, 2, 3, 4], g.n); else if (how === 'c') g.c = d.not(COLORS, g.c); else { g.id = d.one((GOODS[g.id][2] ? COLORED : PLAIN).filter(x => !z.bag.some(y => y.id === x))); } } return z;
+  }
+  const HEF = { name: 'במקום אחד כתוב שם אחר', from: 'במקום אחד כתוב שההגעה היא ממקום אחר', job: 'במקום אחד כתוב מקצוע אחר', days: 'מספר הימים לא זהה בכל מקום', bag: 'מה שכתוב הוא לא מה שמונח על הדלפק' };
+  // מבקר שנבנה מפרטים. how: ok תקין, clash סתירה בין שני מקורות, rule מפר הוראה, ask פרט שנמחק
+  function visitor(d, n, w, how, used) {
+    const b = band(n), rules = w.rules; for (let go = 0; go < 400; go++) {
+      const v = person(d, b, w, used); let r = null, miss = null;
+      if (how === 'rule') { r = d.one(rules); RULES[r.k].make(d, v, r.x, w); } else { const near = rules.filter(x => RULES[x.k].near); if (near.length && d.r() < .45) RULES[(r = d.one(near)).k].near(d, v, r.x); }
+      if (how === 'ask') { const can = rules.filter(x => ['days', 'seal', 'wait'].includes(x.k)); if (!can.length) how = 'clash'; else { r = d.one(can); const Z = RULES[r.k]; miss = r.k === 'days' ? 'days' : r.k === 'seal' ? 'from' : 'job'; if (d.r() < .55) Z.make(d, v, r.x, w); else Z.near?.(d, v, r.x); } }
+      if (new Set(v.bag.map(g => g.id + g.c)).size < v.bag.length || used.has(v.who)) continue; const hit = broke(v, rules); if (how === 'ask' && hit[0] && hit[0] !== r) continue; if (how === 'ok' || how === 'clash' ? hit.length : how === 'rule' ? hit.length !== 1 : hit.length > 1) continue;
+      // מי מציג מה: האישור, המכתב, הדיבור ומה שמונח על הדלפק
+      const fields = b < 4 ? ['name', 'from', 'bag'] : ['name', 'job', 'from', 'days', 'bag'], src = ['pass', 'bag', 'say', ...(b > 4 ? ['letter'] : [])]; let P = v, T = v, S = v, bad = [], clash = null;
+      const said = d.mix(fields.filter(f => f !== miss)).slice(0, b < 4 ? 1 : 2);
+      if (how === 'clash') {
+        clash = d.one(b < 4 ? ['bag', 'bag', 'name', 'from'] : fields); if (clash !== 'bag' && b < 5 && !said.includes(clash)) said[0] = clash; const z = twist(d, v, clash);
+        if (clash === 'bag') { if (b > 4 && d.r() < .4) T = z; else P = z; } else if (b > 4 && clash !== 'name' && d.r() < .75) T = z; else { S = z; if (!said.includes(clash)) said[0] = clash; }
+        if ([P, T, S].some(q => q !== v && broke(q, rules).length)) continue; if (T !== v && clash === 'days' && Math.abs(T.days - v.days) < 1) continue;
+      }
+      const docs = [pass(P, b), ...(b > 4 ? [letter(T, b)] : [])]; if (miss) for (const D of docs) for (const l of D.l) if (l.f?.includes(miss)) { if (D.k === 'pass') l.gone = 1; else l.f = 'x'; } if (miss) docs.length = 1; if (miss && b > 4) docs[0].l.push(L('The rain has washed one line away.'));
+      said.sort((a, c) => fields.indexOf(a) - fields.indexOf(c)); const say = said.map(f => speech(S, b, f)), keys = f => [...docs.flatMap((D, i) => D.l.flatMap((l, j) => (l.f || '').split(' ').includes(f) && !l.gone ? [`d${i}.${j}`] : [])), ...say.flatMap((l, j) => l.f === f ? ['s' + j] : []), ...(f === 'bag' ? v.bag.map((_, j) => 'b' + j) : f === 'seal' ? ['d0.seal'] : [])];
+      const ok = how === 'ok' || how === 'ask' && !hit.length, x = hit[0]; if (!ok) bad = x ? [...new Set(['r' + rules.indexOf(x), ...RULES[x.k].on.flatMap(keys), ...(miss ? ['a'] : [])])] : keys(clash);
+      const wrongItem = clash === 'bag' && v.bag.findIndex((g, i) => { const q = (P !== v ? P : T).bag[i]; return q.id !== g.id || q.n !== g.n || q.c !== g.c; });
+      if (clash === 'bag') bad = bad.filter(k => k[0] !== 'b' || k === 'b' + wrongItem); if (x && RULES[x.k].on.includes('bag')) bad = bad.filter(k => k[0] !== 'b' || v.bag[+k.slice(1)].id === x.x.g);
+      const why = ok ? 'הכול תאם, וההוראות של היום מאפשרות להיכנס' : x ? x.he : HEF[clash];
+      return { type: how, ...face(v.who), ok, docs, say, bag: v.bag, bad, why, v, miss, clash: clash || (x ? x.k : ''), asks: b > 3 ? d.mix(Object.keys(ASK)).filter(f => f !== miss && f !== 'name').slice(0, 2).concat(miss || [d.one(['name'])]).sort() : null, words: word(v, clash, x) };
+    } return visitor(d, n, w, 'ok', new Set());
+  }
+  // המילים שההחלטה עמדה עליהן, לרישום בשלבים הראשונים
+  function word(v, clash, x) { const l = []; if (clash === 'bag' || x?.x.g || !clash && !x) for (const g of v.bag) l.push(g.id, ...(g.c ? [g.c] : []), NUM[g.n]); if (x?.x.c) l.push(x.x.c); if (x?.x.p || clash === 'from') l.push(v.from.replace('the ', '')); if (clash === 'job' || x?.x.j) l.push(v.job); if (clash === 'days' || x?.k === 'days') l.push('day', NUM[v.days]); return [...new Set(l)]; }
+
+  /* ---- השלבים הראשונים: אותיות, ואחר כך מילים של הילד ---- */
+  const AZ = 'abcdefghijklmnopqrstuvwxyz', TWIN = { b: 'dp', d: 'bq', p: 'qb', q: 'pg', m: 'nw', n: 'mu', u: 'nv', w: 'mv', i: 'lj', l: 'it', g: 'qj', a: 'eo', e: 'ac', o: 'ac', f: 't', t: 'fl', h: 'nk', k: 'hx', r: 'nv', s: 'zc', v: 'wu', y: 'vg', j: 'ig', x: 'kz', z: 'sx', c: 'oe' }, TAGS = ['sun', 'hat', 'bag', 'dog', 'cup', 'map', 'bed', 'box', 'fan', 'jam', 'net', 'pen', 'log', 'web', 'cat', 'pot'];
+  function letters(d, used, w, how) {
+    const free = CAST.filter(c => !used.has(c)), who = d.one(free), ok = how !== 'clash'; if (d.r() < .5) { const l = ok ? d.one(w.abc) : d.one([...w.abc.flatMap(c => [...TWIN[c]])].filter(c => !w.abc.includes(c)).concat([...AZ].filter(c => !w.abc.includes(c)).slice(0, 4))); return { type: 'abc', ...face(who), ok, docs: [{ k: 'token', t: '', l: [L(l)] }], say: [], bag: [], bad: [], noWhy: 1, why: ok ? `האות ${l.toUpperCase()} כתובה על הלוח` : `האות ${l.toUpperCase()} לא על הלוח היום`, words: [], letter: l }; }
+    const t = d.one(TAGS), i = d.i(3), z = ok ? t : t.slice(0, i) + d.one([...TWIN[t[i]]]) + t.slice(i + 1); return { type: 'tag', ...face(who), ok, docs: [{ k: 'tag', t: '', l: [...t.toUpperCase()].map(x => L(x)) }, { k: 'tag', t: '', on: 'bag', l: [...z].map(x => L(x)) }], say: [], bag: [], bad: ok ? [] : [`d0.${i}`, `d1.${i}`], why: ok ? 'השם על התיק הוא אותו שם' : `האות הזאת לא אותה אות: ${t[i].toUpperCase()} ו־${z[i].toUpperCase()}`, words: [] };
+  }
+  // own: מילים של הילד שיש להן ציור, {id, en, pic}. מה שחסר מושלם מהסחורות של המשחק
+  function things(d, used, w, how) {
+    const who = d.one(CAST.filter(c => !used.has(c))), all = w.own, rule = w.rules[0], ban = rule?.x.w, bag = d.mix(all.filter(x => x.en !== ban)).slice(0, 2 + d.i(2)); let list = [...bag], bad = [], why = 'כל מה שכתוב נמצא על הדלפק'; const ok = how === 'ok';
+    if (how === 'rule' && rule) { const x = all.find(x => x.en === ban), i = d.i(bag.length); bag[i] = list[i] = x; bad = ['r0', 'b' + i, `d0.${i}`]; why = `היום לא מכניסים את זה: ${ban}`; }
+    else if (!ok) { const i = d.i(bag.length), rest = all.filter(x => !bag.includes(x) && x.en !== ban), near = rest.filter(x => x.en[0] === bag[i].en[0] || x.en.length === bag[i].en.length), z = d.one(near.length ? near : rest); list = list.map((x, j) => j === i ? z : x); bad = ['b' + i, `d0.${i}`]; why = `כתוב ${z.en}, ועל הדלפק מונח ${bag[i].en}`; }
+    return { type: 'things', ...face(who), ok, docs: [{ k: 'list', t: '', l: list.map(x => L(x.en)) }], say: [], bag: d.mix(bag.map((x, i) => ({ own: x, i }))), bad, why, words: [...new Set([...bag, ...list].map(x => x.en))] };
+  }
+  /* ---- מקרה כתוב ---- */
+  function story(c, i) { const docs = c.docs.map(x => ({ k: x.k, t: x.t, l: x.l.map(t => L(t)) })); return { type: 'case', id: i, ...face(c.who), ok: !!c.ok, docs, say: [L(c.say)], bag: [], rule: c.rule, bad: c.key.filter(k => c.ok ? false : true), key: c.key, why: c.why, news: c.news, words: [], title: c.t }; }
+
+  // יום שלם לפי השלב, מספר היום והזרע. seen: מקרים כתובים שכבר נראו
+  function day({ n, d: no, seed, own = [], seen = [] }) {
+    const d = dice(seed * 7919 + no * 104729 + n * 31), b = band(n), w = { day: (no - 1) % 5, own, need: d.mix(PLAIN.filter(g => FOODS.has(g) || ['wood', 'soap', 'lamp', 'blanket'].includes(g))).slice(0, 3), jobs: [...new Set(CAST.map(c => WHO[c][2]))].filter(j => j !== 'doctor') }, used = new Set(), out = [];
+    if (b === 1) w.abc = d.mix([...AZ]).slice(0, 3).sort(); if (b < 3) w.rules = b === 2 && n > 2 && own.length > 6 ? [((x) => ({ k: 'word', x: { w: x }, t: `No ${x} today.` }))(d.one(own.slice(0, 8)).en)] : []; else w.rules = orders(d, n, b, w);
+    const count = b < 5 ? 6 : 5;
+    const CASES = root.GateCases || [], fit = CASES.map((c, i) => [c, i]).filter(([c]) => c.n <= n && c.n >= Math.max(8, n - 2)), fresh = fit.filter(([, i]) => !seen.includes(i)), many = n < 8 ? 0 : n < 10 ? 2 : 3, told = [];
+    for (const x of d.mix(fresh.length > 3 ? fresh : fit).sort((x, y) => y[0].n - x[0].n)) if (told.length < many && told.filter(y => y[0].ok === x[0].ok).length < 2 && !told.some(y => y[0].who === x[0].who)) told.push(x);
+    // תמיד יש ביום גם מי שנכנס וגם מי שלא, ואי אפשר לדעת מראש כמה
+    const slots = count - told.length, yes = Math.max(0, Math.min(slots, (count > 5 ? 3 : 2) + d.i(2) - told.filter(x => x[0].ok).length)), bads = d.mix(b < 3 ? [w.rules.length ? 'rule' : 'clash', 'clash', 'clash'] : b < 4 ? ['rule', 'rule', 'clash', 'clash'] : ['rule', 'clash', 'clash', 'rule']).map((h, i) => b > 3 && i && d.r() < .5 ? 'ask' : h), plan = d.mix([...Array(yes).fill('ok').map((h, i) => b > 3 && i && d.r() < .4 ? 'ask' : h), ...bads.slice(0, slots - yes)]); for (const [c] of told) used.add(c.who);
+    for (const how of plan) { const v = b === 1 ? letters(d, used, w, how) : b === 2 ? things(d, used, w, how) : visitor(d, n, w, how, used); used.add(v.who); out.push(v); }
+    for (const [c, i] of told) out.splice(d.i(out.length + 1), 0, story(c, i));
+    return { n, b, day: no, seed, week: DAYS[w.day], need: b < 3 ? [] : w.need, rules: w.rules.map(r => ({ k: r.k, x: r.x, t: r.t, he: r.he })), abc: w.abc, list: out };
+  }
+  // התשובה של המבקר לשאלה
+  const reply = (v, f, b) => ({ name: x => `My name is ${x.name}.`, from: x => b < 5 ? `I am from ${x.from}.` : b < 6 ? `I've come from ${x.from}.` : `${cap(x.from)} is where I was born, and where I still live.`, job: x => b < 6 ? `I am ${an(x.job)}.` : `Well, I'm somebody who ${WORK[x.job]}.`, days: x => b < 5 ? `I am going to stay for ${days(x.days)}.` : b < 6 ? `I'm planning to stay for ${days(x.days)}.` : `I should be on my way after ${days(x.days, b)}.`, bag: x => `I have ${items(x.bag)}.` })[f](v.v);
+  // החלטה: enter או stop עם מפתח. 2 נכון, 1 נכון לעצור אבל לא מהסיבה הזאת, 0 טעות
+  const judge = (v, enter, key) => enter ? (v.ok ? 2 : 0) : v.ok ? 0 : v.noWhy || v.bad.includes(key) ? 2 : 1;
+
+  /* ---- מה קרה אחר כך, לעיתון הערב ---- */
+  const JOBNEWS = { merchant: ['opened a small stall', 'sold blue cloth to three tailors', 'gave every child a sweet apple'], printer: ['printed a new poster', 'made a map of the city', 'printed a small book of songs'], miller: ['filled the bakery with flour', 'brought flour for the poor families', 'fixed the old mill by the river'], farmer: ['sold everything before noon', 'gave the horses fresh apples', 'planted a small lemon tree'], guide: ['showed the children an old path', 'found the shortest way to the harbour', 'took ten visitors up to the castle'], carpenter: ['fixed the school door', 'built a chair for the old captain', 'made a wooden boat for the children'], fisherman: ['told stories about the sea', 'taught two boys to tie a rope', 'caught nine fish before breakfast'], baker: ['baked bread for the whole street', 'made a cake as big as a table', 'gave warm bread to the sailors'], nurse: ['visited nine families', 'helped a baby sleep all night', 'taught the children to wash their hands'], messenger: ['brought forty letters', 'ran up two hundred stairs with one letter', 'found the owner of a lost letter'], musician: ['played songs near the fountain', 'taught a shy boy to sing', 'played for the old people in the garden'], traveller: ['drank tea with old friends', 'told a long story about the desert', 'drew a picture of the harbour'], tailor: ['made a warm coat', 'fixed forty old shirts', 'made a new flag for the harbour'], teacher: ['read a story to the children', 'taught a sailor to read', 'opened a class for the fishermen'], student: ['found a quiet table in the library', 'read four books in one day', 'asked the captain a hundred questions'], cook: ['cooked soup for the sailors', 'made dinner for forty people', 'taught the baker a new recipe'], painter: ['painted the harbour', 'painted a blue door for the library', 'drew the captain with a smile'], builder: ['repaired a broken wall', 'built a small bridge over the stream', 'fixed the stairs near the tower'], gardener: ['planted flowers near the fountain', 'saved the oldest tree in the city', 'grew the biggest tomato of the year'], doctor: ['helped a sick child', 'visited every ship in the harbour', 'stayed all night with a sick sailor'] };
+  // לכל סוף כמה נוסחים, k בוחר ביניהם, כדי ששני מבקרים באותו יום לא יקבלו אותה שורה. he, his, him מתחלפים לפי המבקר
+  const BACK = ['went home to get the right papers', 'drank some water and went back to the ship', 'will try again tomorrow', 'sat down and wrote everything again', 'said sorry and went to find the right letter', 'laughed and said that the gatekeeper has good eyes'], LEFT = ['had all the right papers, but he slept outside the gate', 'waited in the cold with the right papers in his hand', 'did nothing wrong, but had to go back to the ship'], IN = ['came in with the wrong papers. Now everybody is looking for him', 'came in, but his papers were not right. The captain is not happy', 'came in, and now nobody knows where he is'], INX = ['should never have been let in, and the market is still trying to understand what happened', 'was let in by mistake, and the town hall has been writing letters ever since', 'walked straight in. If somebody had read the papers, the captain would be asleep by now'];
+  const sex = (t, f) => f ? t.replace(/\b(he|his|him)\b/g, x => ({ he: 'she', his: 'her', him: 'her' })[x]) : t;
+  function news(v, y, b, k = 0) { // y: נכנס או לא. ההחלטה הנכונה והלא נכונה מספרות סיפור אחר
+    const f = v.name.split(' ')[0], one = l => sex(l[k % l.length], v.f), right = v.ok === !!y;
+    if (v.news) return right ? v.news : v.ok ? `${v.name} waited outside until night. Tomorrow somebody will have to say sorry.` : b < 7 ? `${v.name} came in, and now the town hall has a problem to solve.` : `${v.name} came in. Nobody had read the letter to the end, and by evening everybody wished that they had.`;
+    if (b < 4) return right ? y ? `${f} is in the city. Good!` : `${f} is not in the city. Good!` : y ? `Oh no! ${f} is in the city.` : `${f} waits at the gate. It is cold.`;
+    return `${f} ${right ? y ? 'came in and ' + one(JOBNEWS[v.job]) : one(BACK) : v.ok ? one(LEFT) : one(b < 6 ? IN : INX)}.`;
+  }
+
+  /* ---- מצב ושמירה ---- */
+  const RANKS = [[0, 'שומר חדש', 'שומרת חדשה'], [8], [20], [36], [56], [80], [110], [150], [200]], NAMES = ['מתחילים בשער', 'שומרים את השער', 'עין חדה', 'מפתחות הנמל', 'חותם הכסף', 'חותם הזהב', 'המגדל', 'מפתחות העיר', 'אגדה של הנמל'];
+  const rank = lamps => RANKS.reduce((r, [k], i) => lamps >= k ? i : r, 0);
+  const fresh = (seed = Math.random() * 1e9 | 0) => ({ v: 1, run: Date.now(), at: 0, day: 1, seed, lamps: 0, tilt: 0, last: [], seen: [], n: 0, done: [], part: 0, helped: 0, calm: 0 });
+  function load(o) { const f = fresh(); if (!o || o.v !== 1) return f; const int = (x, a, b) => Number.isInteger(x) && x >= a && x <= b, z = { ...f }; for (const [k, a, b] of [['run', 0, 9e15], ['at', 0, 9e9], ['day', 1, 1e5], ['seed', 0, 1e9], ['lamps', 0, 1e7], ['tilt', -2, 2], ['n', 0, 16], ['part', 0, 99]]) if (int(o[k], a, b)) z[k] = o[k]; if (Array.isArray(o.last)) z.last = o.last.filter(x => x === 0 || x === 1).slice(-6); if (Array.isArray(o.seen)) z.seen = o.seen.filter(x => int(x, 0, 999)).slice(-400); if (Array.isArray(o.done)) z.done = o.done.filter(x => x && [0, 1, 2].includes(x.r)).slice(0, 9).map(x => ({ r: x.r })); if (o.own && Array.isArray(o.own)) z.own = o.own.filter(x => typeof x === 'string').slice(0, 24); return z; }
+  // הרמה של המשחק: השלב של הילד, עם סטייה קטנה לפי ההצלחה בשער עצמו
+  const level = (st, stage) => Math.max(1, Math.min(16, stage + st.tilt));
+  function mark(st, r) { st.last.push(r === 2 ? 1 : 0); st.last = st.last.slice(-6); const k = st.last.reduce((a, x) => a + x, 0); if (st.last.length >= 5 && k === st.last.length) { if (st.tilt < 2) { st.tilt++; st.last = []; } } else if (st.last.length >= 4 && k <= st.last.length - 3) { if (st.tilt > -2) { st.tilt--; st.last = []; } } }
+
+  // המשפטים הקבועים שנאמרים ליד השער, להקלטה. סחורות נאמרות בקול שנוצר במחשב, כי יש מהן אלפי צירופים
+  function lines() { const s = new Set(); for (const who of CAST) for (const from of PLACES) for (let n = 1; n <= 5; n++) { const v = { ...face(who), from, days: n, bag: [] }; for (const b of [4, 5, 6]) for (const f of ['name', 'from', 'job', 'days']) { s.add(SAY[f][b - 4](v)); s.add(reply({ v }, f, b)); } } for (const who of CAST) { const v = face(who); for (const ok of [true, false]) for (const y of [1, 0]) for (const b of [3, 5, 6]) for (let k = 0; k < 6; k++) s.add(news({ ...v, ok }, y, b, k)); } return [...s]; }
+
+  const Gate = { lines, WHO, CAST, GOODS, HE, NUM, RULES, WORK, ASK, NAMES, RANKS, PLACES, dice, band, day, visitor, judge, reply, news, broke, items, fresh, load, level, mark, rank, item };
+  root.Gate = Gate; if (typeof module !== 'undefined') module.exports = Gate;
+})(globalThis);
