@@ -1,0 +1,14 @@
+{
+ "do": "save",
+ "tag": "v1.23.1",
+ "files": [
+  {
+   "name": "FamilyEnglish-Small-1.23.1.exe",
+   "size": 63808371,
+   "sha256": "f4a88b29be8900af48aa65716904cc82363d267b4ac2fc3e581aeb6207930075",
+   "parts": [
+    "store/FamilyEnglish-Small-1.23.1.exe.0"
+   ]
+  }
+ ]
+}
