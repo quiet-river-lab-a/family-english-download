@@ -236,15 +236,17 @@
   }
   // הדרגה שמוצגת. ההערכה שמעל קובעת אילו שאלות באות, והדרגה עצמה עולה רק על שליטה: סדרה כמעט מושלמת של פריטים שונים, קשים מהדרגה, שהצליחו בהם לראשונה ובניסיון הראשון.
   // לכן חזרה על מה שכבר ידוע לא מעלה, גם לא במשחק אחר, וגם הצלחה בדברים קלים לא. ילד חזק עולה כמה דרגות יחד, עד הקושי שהוכיח
-  const WINDOW = 11, SERIES = 10; // עשר מתוך אחת עשרה
+  const WINDOW = 11, SERIES = 10, RECORD = 44, ENOUGH = 20, SHARE = .9; // עשר מתוך אחת עשרה
+  // סדרה טובה אחת בתוך הרבה טעויות היא מזל. לכן עולים רק עד קושי שעד אליו גם הרשומה הארוכה כמעט נקייה. טעויות בדברים קשים הרבה יותר לא מעכבות ילד חזק
+  const proven = (long, top) => { const l = long.filter(q => q.b <= top + 3); return l.length >= ENOUGH && l.filter(q => q.ok).length >= l.length * SHARE; };
   function climb(z, b, ok, fresh, luck, clean) { // fresh: ראו analyze. clean: בלי ניסיונות כושלים
     const low = () => { let t = 0; for (let i = 0; i < SPAN; i++) if ((t += z.p[i]) >= QUANT) return i + LOW; }, sure = z.sd < 7 ? z.mean : Math.min(z.mean - (z.sd - 7), low());
     if (z.shown) { if (!z.firm) z.shown = Math.max(1, Math.min(z.shown, Math.floor(sure))); else if (!ok && z.mean < Math.floor(z.shown) - 3) z.shown = Math.max(1, z.shown - .25); }
-    if (fresh && (!ok || clean) && b >= Math.floor(z.shown) + 1) z.set = [...(z.set || []), { b, v: ok ? Math.max(SERIES / WINDOW, Math.min(1, (1 - luck) / .75)) : 0 }].slice(-WINDOW), z.long = [...(z.long || []), ok ? 1 : 0].slice(-2 * WINDOW); else if (z.shown) return;
+    if (fresh && (!ok || clean) && b >= Math.floor(z.shown) + 1) z.set = [...(z.set || []), { b, v: ok ? Math.max(SERIES / WINDOW, Math.min(1, (1 - luck) / .75)) : 0 }].slice(-WINDOW), z.long = [...(z.long || []), { b, ok }].slice(-RECORD); else if (z.shown) return;
     const l = z.set || [], yes = l.filter(q => q.v).map(q => q.b).sort((a, q) => a - q), no = l.filter(q => !q.v).map(q => q.b).sort((a, q) => a - q), half = yes[yes.length >> 1] || 1;
     if (!z.shown) { if (z.w >= 6) { z.shown = yes.length > 3 && yes.length / l.length >= .6 ? Math.max(1, Math.floor(Math.min(sure, half))) : 1; z.set = []; } return; } // המספר הראשון: לא יותר מהקושי של מה שהצליח
-    if (!ok || l.reduce((a, q) => a + q.v, 0) < SERIES - .01 || z.long.reduce((a, v) => a + v, 0) / z.long.length < .75) return; // long: סדרה טובה אחת אחרי הרבה טעויות היא מזל
-    const top = Math.min(sure, yes[yes.length - 4], no.length > 1 ? no[1] - 2 : MAX), gap = Math.floor(top) - Math.floor(z.shown); if (gap < 1) return; // עד טעות אחת בקושי שאליו עולים
+    if (!ok || l.reduce((a, q) => a + q.v, 0) < SERIES - .01) return;
+    let top = Math.min(sure, yes[yes.length - 4], no.length > 1 ? no[1] - 2 : MAX); while (top > z.shown && !proven(z.long, top)) top--; const gap = Math.floor(top) - Math.floor(z.shown); if (gap < 1) return; // עד טעות אחת בקושי שאליו עולים
     z.shown = Math.floor(z.shown) + (gap < 5 ? 1 : gap); z.set = [];
   }
   const startHeat = z => z?.w >= 4 ? Math.max(0, Math.min(2, (z.mean - 15) / 15)) : 0; // דרגת הקושי הראשונה במשחק שעוד לא שוחק
