@@ -35,7 +35,7 @@
   };
   // משחק העיר לא בנוי מסבבים, ולכן הוא לא ברשימה שממנה בוחרים מה לתרגל. התשובות שלו נספרות כמו בשאר המשחקים
   // כך גם כל משחק גדול אחר. nameGame: השם שלו, לדוח
-  const BIG = { city: { n: 'הרחוב הראשון', s: 'r', hard: 1, from: 3, to: 8 }, kingdom: { n: 'הממלכה האבודה', s: 'r', hard: 1, to: 3 }, gate: { n: 'שומר השער', s: 'r', plus: 1, hard: 1 }, moked: { n: 'המוקד', s: 'l', plus: 1, hard: 1 } }, gameOf = g => GAMES[g] || CLASSIC[g] || BIG[g] || { n: g, hard: 1 }, nameGame = (id, n) => { if (!GAMES[id]) BIG[id] = { s: 'r', hard: 1, ...BIG[id], n }; };
+  const BIG = { city: { n: 'הרחוב הראשון', s: 'r', hard: 1, from: 3, to: 8 }, kingdom: { n: 'הממלכה האבודה', s: 'r', hard: 1, to: 12 }, gate: { n: 'שומר השער', s: 'r', plus: 1, hard: 1 }, moked: { n: 'המוקד', s: 'l', plus: 1, hard: 1 } }, gameOf = g => GAMES[g] || CLASSIC[g] || BIG[g] || { n: g, hard: 1 }, nameGame = (id, n) => { if (!GAMES[id]) BIG[id] = { s: 'r', hard: 1, ...BIG[id], n }; };
   // from, to: השלב הראשון והאחרון שהמשחק מתאים להם, רק כשזה לא נגזר מהתוכן שלו. ראו range
   // plus: משחק שמוסיף תרגול, בלי להוסיף דרישה למה שנחשב נרכש. hard: טעות מקרבת את החזרה הבאה, ולא מבטלת מה שנרכש. as: אותו סוג משימה כמו משחק אחר
   const SKILLS = { r: 'קריאה', w: 'כתיבה', l: 'שמיעה' };
@@ -326,10 +326,10 @@
       const it = ix.items.get(e.i), st = it?.stage ?? (it ? undefined : e.st), z = lv[e.s] ??= (o => o ? newLevel(Math.max(2, o.mean - 5), 12) : newLevel())(['r', 'l', 'w'].map(s => lv[s]).find(z => z?.w >= 4));
       if (Number.isInteger(e.hd) && (GAMES[e.k] || CLASSIC[e.k])) z.win = (z.win ?? .8) + (e.ok - (z.win ?? .8)) * .07, heat[e.k] = Math.max(0, Math.min(4.9, (heat[e.k] ?? startHeat(z)) + (e.ok ? .25 : -1))); // מתייצב סביב שמונה הצלחות מכל עשר
       if (!st && !big || e.h && e.ok || e.r === 'trial' || big && !big.w || LUCK.includes(e.k) && e.ok && !Number.isInteger(e.hd)) return;
-      const tries = CLASSIC[e.k] ? e.x?.length || 0 : 0, luck = chance(GUESS[e.k] ?? .25, e.ok, tries), word = it ? levelOf(ix, it.stage ? it : { ...it, stage: st }) : st ? lo(ix, st) : 1, b = (big && !e.p ? Math.min(textLevel(ix, big.t, word), Math.max(word, range(ix, e.k).to)) : word) + (HARDER[e.k] || 0) + (e.hd || 0) * HARD, w = big ? big.w : x ? x.last === e.d ? .15 : .4 : met.has(e.i) ? .3 : 1; // פריט שכבר תורגל, או שהוצג רגע קודם, מלמד פחות על הרמה
+      const tries = CLASSIC[e.k] ? e.x?.length || 0 : 0, guess = e.k === 'kingdom' && e.p ? .3 : GUESS[e.k] ?? .25, luck = chance(guess, e.ok, tries), word = it ? levelOf(ix, it.stage ? it : { ...it, stage: st }) : st ? lo(ix, st) : 1, b = (big && !e.p ? Math.min(textLevel(ix, big.t, word), Math.max(word, range(ix, e.k).to)) : word) + (HARDER[e.k] || 0) + (e.hd || 0) * HARD, w = big ? big.w : x ? x.last === e.d ? .15 : .4 : met.has(e.i) ? .3 : 1; // פריט שכבר תורגל, או שהוצג רגע קודם, מלמד פחות על הרמה
       for (const p of big ? [...(it ? partsOf(e.s, it) : []), ...(it?.kind === 'sent' ? [] : [e.s + ':' + (e.p || 'sent')])] : it ? partsOf(e.s, it) : CLASSIC[e.k]?.p || e.p ? [e.s + ':' + (CLASSIC[e.k]?.p || e.p)] : []) weigh(ix, par[p] ??= newLevel(z.mean, 9), b, luck, e.ok, w);
       weigh(ix, z, b, luck, e.ok, it?.kind === 'rule' ? w * .5 : w); // קושי בדקדוק לבדו לא מפיל את כל המיומנות
-      climb(z, b, e.ok, fresh, GUESS[e.k] ?? .25, tries < (e.k === 'code' ? 3 : 1));
+      climb(z, b, e.ok, fresh, guess, tries < (e.k === 'code' ? 3 : 1));
     };
     // תשובה במשחק גדול על טקסט באנגלית. היא נרשמת בשורה לכל מילה, ונספרת פעם אחת. טקסט שכבר נקרא היום כמעט לא מלמד
     const read = new Map(); let lastBig = '';
