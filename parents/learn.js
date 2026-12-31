@@ -35,7 +35,7 @@
   };
   // משחק העיר לא בנוי מסבבים, ולכן הוא לא ברשימה שממנה בוחרים מה לתרגל. התשובות שלו נספרות כמו בשאר המשחקים
   // כך גם כל משחק גדול אחר. nameGame: השם שלו, לדוח
-  const BIG = { city: { n: 'הרחוב הראשון', s: 'r', hard: 1, from: 3, to: 8 }, kingdom: { n: 'הממלכה האבודה', s: 'r', hard: 1, to: 3 }, gate: { n: 'שומר השער', s: 'r', plus: 1, hard: 1 } }, gameOf = g => GAMES[g] || CLASSIC[g] || BIG[g] || { n: g, hard: 1 }, nameGame = (id, n) => { if (!GAMES[id]) BIG[id] = { s: 'r', hard: 1, ...BIG[id], n }; };
+  const BIG = { city: { n: 'הרחוב הראשון', s: 'r', hard: 1, from: 3, to: 8 }, kingdom: { n: 'הממלכה האבודה', s: 'r', hard: 1, to: 3 }, gate: { n: 'שומר השער', s: 'r', plus: 1, hard: 1 }, moked: { n: 'המוקד', s: 'l', plus: 1, hard: 1 } }, gameOf = g => GAMES[g] || CLASSIC[g] || BIG[g] || { n: g, hard: 1 }, nameGame = (id, n) => { if (!GAMES[id]) BIG[id] = { s: 'r', hard: 1, ...BIG[id], n }; };
   // from, to: השלב הראשון והאחרון שהמשחק מתאים להם, רק כשזה לא נגזר מהתוכן שלו. ראו range
   // plus: משחק שמוסיף תרגול, בלי להוסיף דרישה למה שנחשב נרכש. hard: טעות מקרבת את החזרה הבאה, ולא מבטלת מה שנרכש. as: אותו סוג משימה כמו משחק אחר
   const SKILLS = { r: 'קריאה', w: 'כתיבה', l: 'שמיעה' };
@@ -216,7 +216,7 @@
   const stageAt = (ix, v) => { let n = ix.stages.length; while (n > 1 && v < lo(ix, n)) n--; return n; };
   const levelOf = (ix, it) => it.at ?? lo(ix, it.stage); // הקושי של פריט, בדרגות
   // לכל משחק: סיכוי להצליח בניחוש, וכמה הוא קשה יותר מזיהוי של אותה מילה. HARD: כמה נקודות מוסיפה כל דרגת קושי
-  const GUESS = { kingdom: .65, gap: .35, pop: .2, pairs: .45, sort: .33, fix: .15, spell: .1, sent: .1, echo: .05, type: .02, cross: .05, story: .3, tale: .3, city: .3, gate: .35, code: .2, subs: .1, board: .1, fall: .05, ladder: .15 }, HARDER = { miss: -2, type: 3, cross: 2, gap: 1, echo: 2, dict: 1, fix: 2, story: 1, tale: 2, code: 2, board: 1, fall: 2, ladder: 1 }, HARD = 1.5, FLAT = 4;
+  const GUESS = { kingdom: .65, gap: .35, pop: .2, pairs: .45, sort: .33, fix: .15, spell: .1, sent: .1, echo: .05, type: .02, cross: .05, story: .3, tale: .3, city: .3, gate: .35, moked: .1, code: .2, subs: .1, board: .1, fall: .05, ladder: .15 }, HARDER = { miss: -2, type: 3, cross: 2, gap: 1, echo: 2, dict: 1, fix: 2, story: 1, tale: 2, code: 2, board: 1, fall: 2, ladder: 1 }, HARD = 1.5, FLAT = 4;
   const SIG = Float64Array.from({ length: 401 }, (_, i) => 1 / (1 + Math.exp(-(i / 2 - 100) / FLAT))), sig = d => SIG[Math.max(0, Math.min(400, Math.round(d * 2) + 200))];
   // ההערכה היא התפלגות על פני הסולם, אחת לכל מיומנות. תשובה על פריט קשה מהרמה מזיזה הרבה, ועל פריט קל כמעט לא
   const LOW = -14, SPAN = MAX - LOW + 1; // ההערכה עצמה יורדת גם מתחת לאחת, למי שעוד לא מכיר את האותיות. המספר שמוצג לא
